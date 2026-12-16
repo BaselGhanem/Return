@@ -37,6 +37,24 @@ dialog{border:0;color:var(--ink);box-shadow:0 24px 48px #0b3b3250}dialog::backdr
 @media(max-width:850px){.scope-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:475px){.scope-list{grid-template-columns:1fr}.scope-kpis .kpi:nth-child(2) .num{font-size:13px}}
 
+.login-experience{background:#f3f6f4;grid-template-columns:1fr 1fr}
+.login-identity{isolation:isolate;overflow:hidden;padding:clamp(26px,5vw,74px);display:flex;min-height:100%;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:40px;background:radial-gradient(ellipse at 8% 75%,#28665b 0,transparent 46%),linear-gradient(146deg,#0c4237 0%,#092f28 68%,#06251f 100%)}
+.login-identity::before{opacity:.44;background-image:repeating-linear-gradient(45deg,#b7deca20 0 1px,transparent 1px 43px),repeating-linear-gradient(-45deg,#b7deca1a 0 1px,transparent 1px 43px);mask-image:linear-gradient(90deg,#000,transparent 84%)}
+.login-brand-content{position:relative;z-index:2;display:grid;gap:clamp(64px,15vh,160px);width:100%;pointer-events:none}.login-brand-content .brand{padding:0}.login-brand-content .brand-mark{width:56px;height:56px}.login-brand-content .brand-name{font-size:24px}.login-brand-message h1{font-size:clamp(32px,4.25vw,66px);margin-top:11px;line-height:1.25;letter-spacing:-.026em;color:#fcfaf1}.login-brand-message .eyebrow{font-size:13px}
+.login-art{position:absolute;width:min(43%,295px);aspect-ratio:1;display:grid;place-items:center;left:10%;bottom:14%;border-radius:28%;transform:rotate(-18deg);z-index:1;color:#e6cc93;background:linear-gradient(140deg,#ffffff11,#d0a35f15);box-shadow:0 30px 60px #041e199c,inset 0 1px 0 #e6cf9250;border:1px solid #e6cf9259}
+.login-art::before,.login-art::after,.login-art>span{content:"";position:absolute;inset:-10%;border:1px solid #dbb97935;border-radius:28%;pointer-events:none}.login-art::after{inset:-20%;opacity:.72}.login-art>span:nth-child(1){inset:-30%;opacity:.5}.login-art>span:nth-child(2){inset:8%;background:linear-gradient(150deg,#d4af7335,transparent 63%);border-color:#d4af7355}.login-art>span:nth-child(3){width:7px;height:7px;right:auto;left:18%;bottom:auto;top:-15%;border:0;background:#e3c589;box-shadow:0 0 15px #e7c88e9b;border-radius:50%}.login-art i{transform:rotate(18deg)}.login-art .icon{width:clamp(40px,7vw,99px);height:auto;stroke-width:1.05;filter:drop-shadow(0 8px 16px #071f18b0)}
+.login-brand-footer{display:flex;align-items:center;gap:10px;color:#d5c6a5;letter-spacing:.26em;font-size:10px;z-index:2}.login-brand-footer span{width:30px;height:1px;background:#c8a25a90}
+.login-entry{padding:30px clamp(20px,5vw,70px);background:radial-gradient(ellipse at 75% 13%,#ffffff 0,transparent 49%),#f3f6f4}.login-panel{width:min(100%,490px);padding:clamp(23px,4.4vw,44px);background:white;border:1px solid #dce7e1;border-radius:24px;box-shadow:0 28px 70px -33px #0b3b3245,0 3px 12px #0b3b3209;position:relative}.login-panel::before{content:"";position:absolute;top:0;right:37px;width:83px;height:2px;background:linear-gradient(90deg,transparent,#c8a25a);border-radius:4px}
+.login-panel-mark{width:54px;height:54px;border-radius:15px;display:grid;place-items:center;color:#145548;background:linear-gradient(135deg,#e9f4ee,#d9ebe2);border:1px solid #d0e4d9;margin-bottom:15px}.login-panel-mark .icon{width:24px;height:24px}.login-panel h2{font-size:30px;font-weight:800;line-height:1.4}.login-panel header p{font-size:13px;color:var(--muted);margin:3px 0 18px}.login-form{display:grid;gap:8px}.login-picker{position:relative;z-index:3}.login-trigger{width:100%;min-height:58px;display:flex;align-items:center;gap:10px;text-align:start;padding:7px 10px;border:1px solid #c7d9d0;border-radius:12px;background:#fbfdfc;color:var(--pine);transition:box-shadow var(--fast),border-color var(--fast)}.login-trigger:hover{border-color:#648677}.login-trigger[aria-expanded=true]{border-color:#8d784a;box-shadow:0 0 0 3px #c8a25a30}.login-option-icon{flex:none;width:35px;height:35px;display:grid;place-items:center;background:#eaf3ef;color:var(--teal);border-radius:9px}.login-option-icon .icon{width:17px;height:17px}.login-option-text{display:grid;flex:1;min-width:0;line-height:1.45}.login-option-text strong{overflow-wrap:anywhere;font-size:13px}.login-option-text small{font-family:Almarai,Tahoma,sans-serif;font-size:10px}.login-chevron{color:var(--teal);transition:transform var(--fast)}.login-trigger[aria-expanded=true] .login-chevron{transform:rotate(180deg)}
+.login-popover{position:absolute;inset-inline:0;top:calc(100% + 7px);border-radius:13px;background:white;border:1px solid #dbe7df;box-shadow:0 22px 45px #0b3b3233;padding:8px;animation:rise .22s cubic-bezier(.16,1,.3,1) both}.login-popover[hidden]{display:none}.login-options{max-height:min(225px,33vh);overflow:auto;display:grid;gap:3px;margin-top:6px;scrollbar-color:#b2c9bd transparent;scrollbar-width:thin}.login-option{display:flex;align-items:center;gap:8px;text-align:start;border:1px solid transparent;border-radius:9px;padding:4px 6px;background:white;color:var(--pine);min-height:41px}.login-option:hover,.login-option.keyboard-active,.login-option[aria-selected=true]{border-color:#c8ded3;background:#edf6f1}.login-option .login-option-icon{width:29px;height:29px}.login-source-state{display:flex;align-items:center;gap:6px;padding:5px 5px 0;font-size:10px;color:var(--muted)}.login-empty{padding:12px 6px;text-align:center;color:var(--muted);font-size:12px}.login-small-loader{width:11px;height:11px;border-radius:50%;border:1px solid #bfd1c8;border-top-color:var(--teal);animation:spin .85s linear infinite}
+.login-submit{width:100%;min-height:47px;margin-top:9px;justify-content:space-between;padding-inline:15px;border-radius:11px}.login-footnote{display:flex;align-items:center;gap:6px;margin-top:15px;font-size:11px;color:var(--muted)}.login-footnote .icon{width:15px;height:15px;color:#6b7d75}
+.login-loader{position:fixed;inset:0;z-index:55;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 38%,#185649,#082e27 66%);color:#fbf8ed;animation:rise .24s cubic-bezier(.16,1,.3,1) both}.login-loader-core{width:min(275px,80vw);display:grid;justify-items:center;gap:9px}.login-loader-mark{position:relative;width:78px;height:78px;border:1px solid #c8a25a75;background:#f2dfab0b;border-radius:23px;display:grid;place-items:center;color:#e9d3a4;margin:0 0 9px;box-shadow:0 0 0 10px #c8a25a12}.login-loader-mark .icon{width:37px;height:37px;stroke-width:1.3}.login-loader-mark::after{content:"";position:absolute;inset:-12px;border-radius:50%;border:2px solid transparent;border-top-color:#ecd29f;border-right-color:#c8a25a44;animation:spin 1.08s linear infinite}.login-loader-core strong{font:800 29px/1.3 Cairo,Tahoma,sans-serif}.login-loader-core>span{font-size:12px;color:#c8e0d5}.login-loader-track{height:3px;width:100%;margin-top:7px;background:#ffffff22;border-radius:10px;overflow:hidden}.login-loader-track::before{content:"";display:block;height:100%;background:linear-gradient(90deg,#f2d9a5,#b98438);transform-origin:right;animation:login-progress .65s cubic-bezier(.16,1,.3,1) both}@keyframes login-progress{from{transform:scaleX(.05)}to{transform:scaleX(1)}}@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:850px){.login-art{bottom:13%;left:14%}.login-brand-content{gap:clamp(42px,12vh,90px)}}
+@media(max-width:610px){.login-experience{grid-template-columns:1fr;grid-template-rows:auto 1fr}.login-identity{min-height:242px;padding:24px;gap:18px}.login-brand-content{gap:23px}.login-brand-content .brand-mark{width:43px;height:43px}.login-brand-content .brand-name{font-size:19px}.login-brand-message h1{font-size:32px}.login-art{width:87px;bottom:20%;left:15%;opacity:.76}.login-brand-footer{display:none}.login-entry{padding:18px;align-items:start}.login-panel{border-radius:18px}.login-panel h2{font-size:25px}.login-panel-mark{width:42px;height:42px;margin-bottom:8px}}
+.batch-balance{color:var(--teal);font:800 14px/1.5 Cairo,Tahoma,sans-serif;background:#e9f4ee;border-radius:7px;padding:1px 7px}
+.batch-summary .kpi{min-height:78px;padding:9px}.batch-summary .kpi .tile{width:32px;height:32px}.batch-summary .kpi .num{font-size:19px}
+.batch-meter-summary{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--pine)}.batch-meter-summary bdi{font:800 18px Cairo,Tahoma,sans-serif}
+
 </style>
 </head>
 <body>
@@ -44,7 +62,7 @@ dialog{border:0;color:var(--ink);box-shadow:0 24px 48px #0b3b3250}dialog::backdr
 <dialog id="drawer" class="drawer" aria-labelledby="drawer-title"></dialog>
 <dialog id="modal" class="modal" aria-labelledby="modal-title"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
-<svg aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden" xmlns="http://www.w3.org/2000/svg"><!-- Lucide icons --><symbol id="icon-Cross" viewBox="0 0 24 24"><path d="M4 9a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h4a1 1 0 0 1 1 1v4a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-4a1 1 0 0 1 1-1h4a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2h-4a1 1 0 0 1-1-1V4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4a1 1 0 0 1-1 1z"/></symbol><symbol id="icon-ClipboardPen" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M21.34 15.664a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/><path d="M8 22H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></symbol><symbol id="icon-Inbox" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol><symbol id="icon-Users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol><symbol id="icon-ChartNoAxesCombined" viewBox="0 0 24 24"><path d="M12 16v5"/><path d="M16 14v7"/><path d="M20 10v11"/><path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"/><path d="M4 18v3"/><path d="M8 14v7"/></symbol><symbol id="icon-Calculator" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></symbol><symbol id="icon-Settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="icon-RotateCcw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol><symbol id="icon-PanelsTopLeft" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></symbol><symbol id="icon-UserRound" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol><symbol id="icon-LogOut" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol><symbol id="icon-Menu" viewBox="0 0 24 24"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol><symbol id="icon-ShieldCheck" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol><symbol id="icon-PackageCheck" viewBox="0 0 24 24"><path d="M12 22V12"/><path d="m16 17 2 2 4-4"/><path d="M21 11.127V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.32-.753"/><path d="M3.29 7 12 12l8.71-5"/><path d="m7.5 4.27 8.997 5.148"/></symbol><symbol id="icon-LogIn" viewBox="0 0 24 24"><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></symbol><symbol id="icon-Pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol><symbol id="icon-Store" viewBox="0 0 24 24"><path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5"/><path d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244"/><path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05"/></symbol><symbol id="icon-CircleCheck" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol><symbol id="icon-Plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol><symbol id="icon-GitBranch" viewBox="0 0 24 24"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></symbol><symbol id="icon-Trash2" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol><symbol id="icon-Search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol><symbol id="icon-CalendarClock" viewBox="0 0 24 24"><path d="M16 14v2.2l1.6 1"/><path d="M16 2v4"/><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M3 10h5"/><path d="M8 2v4"/><circle cx="16" cy="16" r="6"/></symbol><symbol id="icon-Send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></symbol><symbol id="icon-ClipboardList" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></symbol><symbol id="icon-ArrowUpLeft" viewBox="0 0 24 24"><path d="M7 17V7h10"/><path d="M17 17 7 7"/></symbol><symbol id="icon-Download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol><symbol id="icon-ArrowLeft" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol><symbol id="icon-X" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol><symbol id="icon-Check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol><symbol id="icon-LockKeyhole" viewBox="0 0 24 24"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></symbol><symbol id="icon-Upload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol><symbol id="icon-FileSpreadsheet" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/></symbol><symbol id="icon-Play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol><symbol id="icon-Pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol><symbol id="icon-Clock3" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6h4"/></symbol></svg>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden" xmlns="http://www.w3.org/2000/svg"><!-- Lucide icons --><symbol id="icon-Cross" viewBox="0 0 24 24"><path d="M4 9a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h4a1 1 0 0 1 1 1v4a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-4a1 1 0 0 1 1-1h4a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2h-4a1 1 0 0 1-1-1V4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4a1 1 0 0 1-1 1z"/></symbol><symbol id="icon-ClipboardPen" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M21.34 15.664a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/><path d="M8 22H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></symbol><symbol id="icon-Inbox" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol><symbol id="icon-Users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol><symbol id="icon-ChartNoAxesCombined" viewBox="0 0 24 24"><path d="M12 16v5"/><path d="M16 14v7"/><path d="M20 10v11"/><path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"/><path d="M4 18v3"/><path d="M8 14v7"/></symbol><symbol id="icon-Calculator" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></symbol><symbol id="icon-Settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="icon-RotateCcw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol><symbol id="icon-PanelsTopLeft" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></symbol><symbol id="icon-UserRound" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol><symbol id="icon-LogOut" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol><symbol id="icon-Menu" viewBox="0 0 24 24"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol><symbol id="icon-ShieldCheck" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol><symbol id="icon-PackageCheck" viewBox="0 0 24 24"><path d="M12 22V12"/><path d="m16 17 2 2 4-4"/><path d="M21 11.127V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.32-.753"/><path d="M3.29 7 12 12l8.71-5"/><path d="m7.5 4.27 8.997 5.148"/></symbol><symbol id="icon-LogIn" viewBox="0 0 24 24"><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></symbol><symbol id="icon-Pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol><symbol id="icon-Store" viewBox="0 0 24 24"><path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5"/><path d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244"/><path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05"/></symbol><symbol id="icon-CircleCheck" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol><symbol id="icon-Plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol><symbol id="icon-GitBranch" viewBox="0 0 24 24"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></symbol><symbol id="icon-Trash2" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol><symbol id="icon-Search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol><symbol id="icon-CalendarClock" viewBox="0 0 24 24"><path d="M16 14v2.2l1.6 1"/><path d="M16 2v4"/><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M3 10h5"/><path d="M8 2v4"/><circle cx="16" cy="16" r="6"/></symbol><symbol id="icon-Send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></symbol><symbol id="icon-ClipboardList" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></symbol><symbol id="icon-ArrowUpLeft" viewBox="0 0 24 24"><path d="M7 17V7h10"/><path d="M17 17 7 7"/></symbol><symbol id="icon-Download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol><symbol id="icon-ArrowLeft" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol><symbol id="icon-X" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol><symbol id="icon-Check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol><symbol id="icon-LockKeyhole" viewBox="0 0 24 24"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></symbol><symbol id="icon-Upload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol><symbol id="icon-FileSpreadsheet" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/></symbol><symbol id="icon-Play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol><symbol id="icon-Pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol><symbol id="icon-Clock3" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6h4"/></symbol><symbol id="icon-ChevronDown" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol></svg>
 <!--
 ISC License
 
@@ -291,6 +309,7 @@ async function loadSalesScope() {
 }
 
 function refreshScopeIfVisible() {
+  if (state.screen === `login`) refreshLoginOptions();
   if (state.screen === `app` && state.role === `rep` && state.page === `builder` && sourceMode.current === `sales`) render();
 }
 
@@ -300,18 +319,57 @@ function repScopeRows() {
   return Array.from(locations).filter(([code, name]) => scopeSearchKey(`${code} ${name}`).includes(filter));
 }
 
+const salesQuantity = new Intl.NumberFormat(`en-JO`, { maximumFractionDigits: 8 });
+
+function selectedSalesRecords() {
+  return salesScope.index.get(salesScope.entry)?.sales?.get(salesScope.selectedCode);
+}
+
+function salesBatchBalance(item) {
+  return Math.max(0, item.quantity) + Math.max(0, item.bonus);
+}
+
 function renderSalesBatchTable() {
   const filter = scopeSearchKey(salesScope.batchFilter);
-  const records = salesScope.index.get(salesScope.entry)?.sales?.get(salesScope.selectedCode);
-  const matching = Array.from(records?.values() ?? []).filter(item =>
+  const matching = Array.from(selectedSalesRecords()?.values() ?? []).filter(item =>
     scopeSearchKey(`${item.product} ${item.batch}`).includes(filter));
   const sorted = matching.sort((a, b) => scopeOrder.compare(a.product, b.product) || scopeOrder.compare(a.batch, b.batch));
-  const format = new Intl.NumberFormat(`en-JO`, { maximumFractionDigits: 8 });
-  return `${table([`الصنف`, `الباتش`, `الكمية المباعة`, `البونص`], sorted.slice(0, 40).map(item => [
+  return `${table([`الصنف`, `الباتش`, `الكمية المباعة`, `البونص`, `رصيد المبيعات`, `التفاصيل`], sorted.slice(0, 40).map(item => [
     escapeHtml(item.product), `<bdi>${escapeHtml(item.batch)}</bdi>`,
-    `<bdi>${format.format(item.quantity)}</bdi>`, `<bdi>${format.format(item.bonus)}</bdi>`,
+    `<bdi>${salesQuantity.format(item.quantity)}</bdi>`, `<bdi>${salesQuantity.format(item.bonus)}</bdi>`,
+    `<bdi class="batch-balance">${salesQuantity.format(salesBatchBalance(item))}</bdi>`,
+    button(`عرض الرصيد`, `sales-batch-balance`, `secondary`, `PackageCheck`, `data-key="${escapeHtml(JSON.stringify([item.product, item.batch]))}"`),
   ]))}
   ${sorted.length > 40 ? `<p class="scope-limit"><small>اول 40 نتيجة من ${sorted.length}. ابحث عن صنف او باتش لتضييق النتائج.</small></p>` : ``}`;
+}
+
+function renderBalanceProjection(item, requested) {
+  const balance = salesBatchBalance(item);
+  const valid = Number.isInteger(requested) && requested >= 0 && requested <= balance;
+  const share = valid && balance > 0 ? Math.min(100,requested * 100 / balance) : 0;
+  const remaining = valid ? salesQuantity.format(balance - requested) : `—`;
+  return `<div class="batch-meter-summary"><strong>الرصيد بعد الكمية المدخلة</strong><bdi>${remaining}</bdi></div>
+    <div class="meter ${valid ? `` : `error`}" aria-hidden="true"><i class="requested" style="width:${share}%"></i></div>
+    ${valid ? `` : `<p class="error-text">${!Number.isInteger(requested) || requested < 0 ? `ادخل عددا صحيحا من الوحدات.` : `الكمية المدخلة تتجاوز رصيد المبيعات.`}</p>`}`;
+}
+
+function showSalesBatchBalance(key) {
+  const item = selectedSalesRecords()?.get(key);
+  if (!item) return;
+  const name = salesScope.index.get(salesScope.entry).locations.get(salesScope.selectedCode);
+  const balance = salesBatchBalance(item);
+  salesScope.selectedBatch = key;
+  openRequest = null;
+  drawer.innerHTML = `<header class="dialog-header"><div><h2 id="drawer-title">رصيد الباتش <bdi>${escapeHtml(item.batch)}</bdi></h2><small>${escapeHtml(name)}</small></div>${iconButton(`اغلاق الرصيد`,`close-drawer`,`X`)}</header>
+    <div class="dialog-body"><div class="sub-card batch-summary"><h3>${escapeHtml(item.product)}</h3><div class="kpis">
+      ${kpi(`الكمية المباعة`,salesQuantity.format(item.quantity),`Store`,``)}
+      ${kpi(`البونص`,salesQuantity.format(item.bonus),`PackageCheck`,`gold`)}
+      ${kpi(`رصيد المبيعات`,salesQuantity.format(balance),`Calculator`,`blue`)}
+    </div></div>
+    <div class="sub-card">${field(`كمية لاختبار الرصيد`,`<input id="scope-batch-quantity" type="number" inputmode="numeric" min="0" max="${balance}" step="1" value="0" aria-describedby="scope-balance-preview">`)}
+    <div id="scope-balance-preview" class="stack" role="status">${renderBalanceProjection(item,0)}</div></div>
+    <p class="reason">هذا الرصيد من المبيعات المسجلة. الكمية المدخلة للحساب فقط، والحجوزات والمرتجعات تحتاج سجل النظام.</p></div>`;
+  drawer.showModal();
 }
 
 function renderScopeOptions() {
@@ -356,10 +414,13 @@ function selectScopeMode(mode) {
   if (mode === `sales`) loadSalesScope();
 }
 
+function selectSalesRepresentative(name) {
+  Object.assign(salesScope, { entry: salesScope.index.has(name) ? name : null, selectedCode: ``, filter: ``, batchFilter: ``, selectedBatch: null });
+}
+
 document.addEventListener(`change`, event => {
   if (event.target.id !== `scope-rep`) return;
-  const name = event.target.value;
-  Object.assign(salesScope, { entry: salesScope.index.has(name) ? name : null, selectedCode: ``, filter: ``, batchFilter: `` });
+  selectSalesRepresentative(event.target.value);
   render();
   $(`#scope-rep`)?.focus();
 });
@@ -373,6 +434,202 @@ document.addEventListener(`input`, event => {
     salesScope.batchFilter = event.target.value;
     $(`#scope-batch-table`).innerHTML = renderSalesBatchTable();
   }
+  if (event.target.id === `scope-batch-quantity`) {
+    const item = selectedSalesRecords()?.get(salesScope.selectedBatch);
+    if (!item) return;
+    const value = event.target.value === `` ? NaN : Number(event.target.value);
+    event.target.setAttribute(`aria-invalid`, String(!Number.isInteger(value) || value < 0 || value > salesBatchBalance(item)));
+    $(`#scope-balance-preview`).innerHTML = renderBalanceProjection(item, value);
+  }
+});
+
+const loginMenu = { open: false, query: ``, active: -1, selection: null, pending: false };
+
+function loginAccounts() {
+  const representatives = Array.from(salesScope.index).sort(([a], [b]) => scopeOrder.compare(a, b))
+    .map(([name, data]) => ({
+      name, role: `rep`, real: true,
+      note: data.supervisors.size === 1 ? Array.from(data.supervisors)[0] : `مندوب المبيعات`,
+    }));
+  const otherRoles = Object.entries(roles).map(([role, info]) => ({
+    name: info.label, role, real: false, note: `حساب معاينة`,
+  }));
+  return [...representatives, ...otherRoles];
+}
+
+function filteredAccounts() {
+  const query = scopeSearchKey(loginMenu.query);
+  return loginAccounts().filter(entry => scopeSearchKey(`${entry.name} ${entry.note} ${roles[entry.role].label}`).includes(query));
+}
+
+function loginAccountOptions() {
+  const accounts = filteredAccounts();
+  if (!accounts.length) return `<div class="login-empty" role="status">لا توجد حسابات مطابقة.</div>`;
+  return accounts.map((account, index) => {
+    const active = index === loginMenu.active;
+    const selected = loginMenu.selection?.name === account.name && loginMenu.selection?.real === account.real;
+    return `<button type="button" role="option" id="login-option-${index}" aria-selected="${selected}" tabindex="-1" class="login-option ${active ? `keyboard-active` : ``}" data-action="login-account" data-index="${index}">
+      <span class="login-option-icon">${icon(roles[account.role].icon)}</span>
+      <span class="login-option-text"><strong>${escapeHtml(account.name)}</strong><small>${escapeHtml(account.note)}</small></span>
+      ${selected ? icon(`Check`) : ``}
+    </button>`;
+  }).join(``);
+}
+
+function login() {
+  const selected = loginMenu.selection;
+  return `<main class="login login-experience">
+    <section class="login-brand login-identity">
+      <div class="login-brand-content">${brand()}
+        <div class="login-brand-message"><span class="eyebrow">منصة ادارة المرتجعات</span><h1>دقة في الرصيد،<br>شفافية في القرار</h1></div>
+      </div>
+      <div class="login-art" aria-hidden="true"><span></span><span></span><span></span><i>${icon(`PackageCheck`)}</i></div>
+      <div class="login-brand-footer" aria-hidden="true"><span></span><bdi>DAR AL DAWA</bdi></div>
+    </section>
+    <section class="login-side login-entry">
+      <div class="login-panel"><div class="login-panel-mark">${icon(`ShieldCheck`)}</div>
+        <header><h2>تسجيل الدخول</h2><p>اختر حسابك لفتح مساحة العمل.</p></header>
+        <form id="login-form" class="login-form">
+          <label class="field-label" id="login-account-label">الحساب</label>
+          <div class="login-picker">
+            <button type="button" id="login-trigger" class="login-trigger" data-action="login-toggle" aria-haspopup="listbox" aria-expanded="${loginMenu.open}" aria-labelledby="login-account-label login-trigger-text" aria-controls="login-options">
+              <span class="login-option-icon">${icon(selected ? roles[selected.role].icon : `UserRound`)}</span>
+              <span class="login-option-text" id="login-trigger-text"><strong>${selected ? escapeHtml(selected.name) : `اختر حسابا`}</strong>${selected ? `<small>${escapeHtml(selected.note)}</small>` : ``}</span>
+              <span class="login-chevron">${icon(`ChevronDown`)}</span>
+            </button>
+            <div id="login-popover" class="login-popover" ${loginMenu.open ? `` : `hidden`}>
+              <div class="input-wrap">${icon(`Search`)}<input type="search" id="login-search" role="combobox" aria-label="ابحث عن حساب او دور" aria-controls="login-options" aria-expanded="true" autocomplete="off" placeholder="ابحث عن حساب او دور" value="${escapeHtml(loginMenu.query)}"></div>
+              <div id="login-options" class="login-options" role="listbox" aria-label="حسابات المعاينة">${loginAccountOptions()}</div>
+              <small id="login-source-state" class="login-source-state" role="status">${loginSourceStatus()}</small>
+            </div>
+          </div>
+          <button type="submit" id="login-submit" class="btn primary login-submit" ${selected && !loginMenu.pending ? `` : `disabled`}><span>دخول المعاينة</span>${icon(`ArrowLeft`)}</button>
+        </form>
+        <p class="login-footnote">${icon(`LockKeyhole`)} تسجيل الدخول في المعاينة لا يحتاج كلمة مرور.</p>
+      </div>
+    </section>
+  </main>`;
+}
+
+function loginSourceStatus() {
+  if ([`idle`,`loading`].includes(salesScope.status)) return `<span class="login-small-loader" aria-hidden="true"></span> تحميل حسابات المبيعات`;
+  if (salesScope.status === `error`) return `تعذر تحميل اسماء المندوبين. حسابات المعاينة متاحة.`;
+  return `${salesScope.index.size} مندوبين من ملفات المبيعات`;
+}
+
+function refreshLoginOptions() {
+  if (state.screen !== `login`) return;
+  const list = $(`#login-options`);
+  const status = $(`#login-source-state`);
+  if (!list || !status) return;
+  if (loginMenu.active >= filteredAccounts().length) loginMenu.active = -1;
+  list.innerHTML = loginAccountOptions();
+  status.innerHTML = loginSourceStatus();
+  loginActiveOption();
+}
+
+function loginActiveOption(scroll = false) {
+  const input = $(`#login-search`);
+  if (!input) return;
+  if (loginMenu.active < 0) {
+    input.removeAttribute(`aria-activedescendant`);
+    return;
+  }
+  const id = `login-option-${loginMenu.active}`;
+  input.setAttribute(`aria-activedescendant`, id);
+  if (scroll) document.getElementById(id)?.scrollIntoView({block:`nearest`});
+}
+
+function toggleLoginMenu(open, restoreFocus = false) {
+  loginMenu.open = open;
+  loginMenu.active = -1;
+  loginMenu.query = ``;
+  const trigger = $(`#login-trigger`);
+  const popover = $(`#login-popover`);
+  if (!trigger || !popover) return;
+  trigger.setAttribute(`aria-expanded`, String(open));
+  popover.hidden = !open;
+  const input = $(`#login-search`);
+  input.value = ``;
+  input.setAttribute(`aria-expanded`, String(open));
+  if (open) {
+    refreshLoginOptions();
+    input.focus();
+  } else if (restoreFocus) trigger.focus();
+}
+
+function chooseLoginAccount(index) {
+  const selected = filteredAccounts()[index];
+  if (!selected || loginMenu.pending) return;
+  Object.assign(loginMenu, { selection: selected, open: false, query: ``, active: -1 });
+  render();
+  $(`#login-submit`)?.focus();
+}
+
+function showLogin() {
+  Object.assign(loginMenu, { open: false, query: ``, active: -1, pending: false });
+  state.screen = `login`;
+  render();
+  loadSalesScope();
+}
+
+async function beginLogin() {
+  const account = loginMenu.selection;
+  if (!account || loginMenu.pending) return;
+  loginMenu.pending = true;
+  toggleLoginMenu(false);
+  $(`#login-submit`).disabled = true;
+  app.setAttribute(`aria-busy`, `true`);
+  app.insertAdjacentHTML(`beforeend`, `<div class="login-loader" role="status" aria-live="polite"><div class="login-loader-core"><div class="login-loader-mark">${icon(`PackageCheck`)}</div><strong>دار الدواء</strong><span>جاري تجهيز مساحة العمل</span><div class="login-loader-track" aria-hidden="true"></div></div></div>`);
+  // Keep the entry transition visible for one short cycle and block repeat submits.
+  await new Promise(resolve => setTimeout(resolve, 690));
+  loginMenu.pending = false;
+  app.removeAttribute(`aria-busy`);
+  if (account.role === `rep`) {
+    sourceMode.current = account.real ? `sales` : `demo`;
+    selectSalesRepresentative(account.real ? account.name : null);
+  }
+  setRole(account.role);
+  $(`#main-content`)?.setAttribute(`tabindex`, `-1`);
+  $(`#main-content`)?.focus({preventScroll:true});
+}
+
+document.addEventListener(`input`, event => {
+  if (event.target.id !== `login-search`) return;
+  loginMenu.query = event.target.value;
+  loginMenu.active = filteredAccounts().length ? 0 : -1;
+  refreshLoginOptions();
+});
+
+document.addEventListener(`keydown`, event => {
+  if (event.target.id === `login-trigger` && event.key === `ArrowDown`) {
+    event.preventDefault();
+    toggleLoginMenu(true);
+    return;
+  }
+  if (event.target.id !== `login-search`) return;
+  if (event.key === `Escape`) {
+    event.preventDefault();
+    toggleLoginMenu(false, true);
+  } else if ([`ArrowDown`, `ArrowUp`, `Home`, `End`].includes(event.key)) {
+    event.preventDefault();
+    const count = filteredAccounts().length;
+    if (!count) return;
+    if (event.key === `ArrowDown`) loginMenu.active = (loginMenu.active + 1) % count;
+    if (event.key === `ArrowUp`) loginMenu.active = loginMenu.active <= 0 ? count - 1 : loginMenu.active - 1;
+    if (event.key === `Home`) loginMenu.active = 0;
+    if (event.key === `End`) loginMenu.active = count - 1;
+    refreshLoginOptions();
+    loginActiveOption(true);
+  } else if (event.key === `Enter`) {
+    event.preventDefault();
+    const index = loginMenu.active >= 0 ? loginMenu.active : 0;
+    chooseLoginAccount(index);
+  } else if (event.key === `Tab`) toggleLoginMenu(false, true);
+});
+
+document.addEventListener(`click`, event => {
+  if (loginMenu.open && !event.target.closest(`.login-picker`)) toggleLoginMenu(false);
 });
 
 'use strict';
@@ -405,7 +662,7 @@ const batchCodes = { 10031: [`B24081`, `B25017`, `B25044`], 10218: [`B25017`, `B
 const sampleStatuses = [5, 5, 0, 4, 1, 2, 3, 6, 7];
 const accountNames = [`مندوب تجريبي`, `رئيس الطلبيات التجريبي`, `مشرف فريق عمان`, `مدير السوق التجريبي`, `حساب المالية التجريبي`, `حساب الادارة المحمي`];
 const state = {
-  role: `rep`, screen: `app`, verified: new Set(), tab: 0, page: `builder`, filter: ``, intake: true, trial: null,
+  role: `rep`, screen: `login`, verified: new Set(), tab: 0, page: `builder`, filter: ``, intake: true, trial: null,
   trialResumed: false, uploads: [], selectedFile: null, uploadJob: null, uploadTimer: null, accountScopes: {},
   draft: { pharmacy: ``, type: `بضاعة جيدة`, note: ``, lines: [{ batch: ``, quantity: 1 }] },
   requests: sampleStatuses.map((status, index) => ({
@@ -485,16 +742,6 @@ function render() {
     ${state.role === `rep` ? repPage() : state.role === `admin` ? adminPage() : queuePage()}
     </main></div></div>`;
   updateAdminTimer();
-}
-
-function login() {
-  return `<main class="login"><section class="login-brand">${brand()}<div><span class="eyebrow">منصة ادارة المرتجعات</span><h1>دقة في الرصيد، شفافية في القرار</h1></div><span class="orbit">${icon(`PackageCheck`)}</span></section>
-    <section class="login-side"><div class="card login-card"><div><h1>تسجيل الدخول</h1><p class="muted">اختر دورا لتجربة مساحة العمل.</p></div>
-    <form id="login-form" class="stack">
-    ${field(`البريد الالكتروني`, `<input type="email" autocomplete="off" readonly value="preview@example.com">`)}
-    ${field(`كلمة المرور`, `<input type="password" autocomplete="off" readonly value="preview-only">`)}
-    ${field(`الدور في المعاينة`, `<select name="role">${Object.entries(roles).map(([id, role]) => `<option value="${id}" ${state.role === id ? `selected` : ``}>${role.label}</option>`).join(``)}</select>`)}
-    <button class="btn primary" type="submit">${icon(`LogIn`)} دخول المعاينة</button></form></div></section></main>`;
 }
 
 function returnedCard(order) {
@@ -908,6 +1155,7 @@ function submitDraft() {
 }
 
 const actions = {
+  'sales-batch-balance': ({key}) => showSalesBatchBalance(key),
   'show-demo-builder': () => selectScopeMode(`demo`),
   'show-sales-scope': () => selectScopeMode(`sales`),
   'reload-sales-scope': loadSalesScope,
@@ -921,7 +1169,9 @@ const actions = {
   },
   navigate: ({page}) => { state.page = page; render(); window.scrollTo(0,0); },
   menu: (_,control) => { control.setAttribute(`aria-expanded`,String($(`#side-nav`).classList.toggle(`open`))); },
-  login: () => { state.screen = `login`; render(); },
+  login: showLogin,
+  'login-toggle': () => toggleLoginMenu(!loginMenu.open),
+  'login-account': ({index}) => chooseLoginAccount(Number(index)),
   roles: () => dialog(`واجهات المعاينة`, `<div class="role-grid">${Object.entries(roles).map(([id,role]) => button(role.label,`role`,state.role === id ? `primary role-choice` : `secondary role-choice`,role.icon,`data-role="${id}"`)).join(``)}${button(`شاشة الدخول`,`login-dialog`,`secondary role-choice`,`LogIn`)}</div>`),
   role: ({role}) => setRole(role),
   'login-dialog': () => { modal.close(); actions.login(); },
@@ -1105,7 +1355,7 @@ document.addEventListener(`submit`, event => {
   event.preventDefault();
   const form = event.target;
   const data = new FormData(form);
-  if (form.id === `login-form`) setRole(data.get(`role`));
+  if (form.id === `login-form`) beginLogin();
   if (form.id === `reason-form`) commitDecision(Number(form.dataset.target),$(`#decision-reason`).value);
   if (form.id === `scope-form` && state.verified.has(`admin`)) {
     state.accountScopes[form.dataset.role] = data.get(`scope`);
