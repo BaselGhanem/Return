@@ -1,1 +1,829 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0B3B32">
+<title>منصة المرتجعات | دار الدواء</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Cairo:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--pine:#0b3b32;--teal:#115e50;--gold:#c8a25a;--gold-bg:#fbf6ec;--paper:#f6f8f7;--sage:#edf3f1;--line:#e2e8f0;--ink:#0f172a;--muted:#475569;--shadow:0 4px 12px #0b3b320a,0 1px 3px #0f172a08;--fast:180ms cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.7 Almarai,Tahoma,sans-serif}button,input,select,textarea{font:inherit}button,a,input,select,textarea{touch-action:manipulation}button{cursor:pointer}button:disabled{opacity:.46;cursor:not-allowed}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:0;box-shadow:0 0 0 3px #c8a25a60}h1,h2,h3,p{margin:0}h1,h2,h3,button,.tab,.eyebrow,.badge,.num,.step-number{font-family:Cairo,Tahoma,sans-serif}h1{font-size:30px;line-height:1.45;font-weight:800}h2{font-size:18px;line-height:1.45}h3{font-size:15px;line-height:1.5}small,.muted{color:var(--muted)}.num,td,input[type=number]{font-variant-numeric:tabular-nums}bdi{display:inline-block}.icon{width:19px;height:19px;flex:none;display:inline-block;vertical-align:middle;color:inherit}
+.app-shell{min-height:100vh;display:grid;grid-template-columns:260px minmax(0,1fr)}.sidebar{height:100dvh;position:sticky;top:0;display:flex;flex-direction:column;gap:30px;background:linear-gradient(155deg,#10483d 0%,#0b3b32 48%,#082f28 100%);color:#ecf7f2;padding:27px 17px 17px;z-index:20}.brand{display:flex;align-items:center;gap:12px;padding-inline:6px;color:inherit}.brand-mark{width:45px;height:45px;display:grid;place-items:center;background:#ffffff0c;border:1px solid #c8a25a80;border-radius:14px;color:#ebd29d;flex:none}.brand-mark .icon{width:23px;height:23px}.brand-name{display:block;font:800 20px/1.22 Cairo,Tahoma,sans-serif;color:#f0d8a1}.brand-sub{display:block;font-size:10px;letter-spacing:.13em;color:#d6e7df;margin-top:5px}.side-label{color:#a5c5b6;font-size:11px;padding-inline:11px;margin-bottom:9px}.side-nav{display:grid;gap:5px}.nav-button{border:1px solid transparent;background:transparent;color:#c7dfd4;text-align:start;min-height:45px;padding:8px 11px;border-radius:10px;display:flex;align-items:center;gap:10px;font-size:13px}.nav-button:hover,.nav-button.active{background:#ffffff12;color:white}.nav-button.active{border-color:#e1bc743a}.nav-button.active .icon{color:#eac97e}.nav-button .nav-count{margin-inline-start:auto;color:#f6e4b7;background:#ffffff16;padding:0 7px;border-radius:6px}.side-bottom{margin-top:auto;display:grid;gap:10px}.profile{display:flex;gap:9px;align-items:center;border-top:1px solid #ffffff20;padding:15px 3px 0}.avatar{width:35px;height:35px;display:grid;place-items:center;border-radius:50%;background:#e3eee8;color:var(--pine);flex:none;font-weight:800}.profile strong{display:block;font-size:12px}.profile small{color:#bdd7ca;font-size:11px}.profile .icon-btn{margin-inline-start:auto;color:#d9ede4}.side-action{color:#e8d1a0;background:#ffffff08;border:1px solid #ffffff23;border-radius:8px;padding:7px 10px;text-align:start}.side-action .icon{width:15px;margin-inline-end:6px}
+.topbar{height:68px;position:sticky;top:0;z-index:10;background:#ffffffdd;backdrop-filter:blur(12px);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 clamp(17px,3vw,42px)}.top-title,.top-tools{display:flex;align-items:center;gap:10px}.top-title .icon{color:#658579}.top-title h2{font-size:15px}.top-tools .divider{width:1px;height:24px;background:var(--line);margin:0 3px}.mobile-menu{display:none!important}.page{max-width:1550px;margin:auto;padding:25px clamp(17px,3vw,42px) 42px;display:grid;gap:21px}.notice{padding:8px 13px;border:1px solid #eddbb1;background:var(--gold-bg);color:#654b20;border-radius:10px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px}.notice>span{display:flex;align-items:center;gap:8px}.notice button{min-height:32px;padding:4px 11px}
+.hero{overflow:hidden;position:relative;isolation:isolate;border-radius:18px;background:linear-gradient(120deg,#0b3b32,#115548 74%,#0b3b32);color:#fff;padding:27px 29px;min-height:158px;display:flex;align-items:center;border:1px solid #18493e;box-shadow:0 12px 25px #0b3b321c}.hero::before,.login-brand::before{content:"";position:absolute;inset:0;z-index:-1;opacity:.48;background-image:radial-gradient(ellipse at 14% 50%,#c8a25a35,transparent 42%),repeating-linear-gradient(135deg,#b0d8c315 0 1px,transparent 1px 39px);mask-image:linear-gradient(90deg,#000,transparent 77%)}.hero h1{margin:4px 0 5px}.hero p{color:#cadecf;max-width:490px;font-size:13px}.eyebrow{color:#edd4a0;font-weight:700;font-size:11px;display:flex;align-items:center;gap:8px}.eyebrow::before{content:"";width:18px;height:1px;background:var(--gold);display:inline-block}.orbit{position:absolute;z-index:-1;left:8%;top:50%;width:120px;aspect-ratio:1;transform:translateY(-50%) rotate(-18deg);border:1px solid #ddbd7660;border-radius:28px;display:grid;place-items:center;color:#efdba3;background:#063c3244;box-shadow:0 0 0 14px #c8a25a13,0 0 0 34px #c8a25a0a}.orbit .icon{height:49px;width:49px;stroke-width:1.1}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.kpi{display:flex;align-items:center;gap:13px;min-height:95px;padding:13px 16px}.card,.kpi{background:white;box-shadow:var(--shadow);border:1px solid #dce6e2;border-radius:16px}.kpi .tile,.tile{width:40px;height:40px;display:grid;place-items:center;border-radius:11px;background:#e6f2ef;color:var(--teal);flex:none}.tile.gold{background:#fbf2de;color:#805716}.tile.blue{background:#ebf2fa;color:#315d84}.kpi .num{display:block;font-size:24px;font-weight:800;color:var(--pine);line-height:1.3}.kpi small{display:block;font-size:12px}.columns{display:grid;grid-template-columns:minmax(0,1.58fr) minmax(255px,1fr);gap:18px;align-items:start}.stack{display:grid;gap:15px}.card-header{padding:17px 19px;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #e8eeeb}.card-heading{display:flex;align-items:center;gap:10px}.card-heading p,.card-header p{font-size:12px;color:var(--muted);margin-top:2px}.card-body{padding:18px 19px}.builder-section+ .builder-section{border-top:1px solid #e8eeeb;margin-top:14px;padding-top:14px}.step-label{display:flex;gap:8px;align-items:center;margin-bottom:8px;font:700 14px/1.5 Cairo,Tahoma,sans-serif}.step-number{width:24px;height:24px;display:grid;place-items:center;background:var(--sage);color:var(--teal);border-radius:7px;font-size:12px}.field{display:grid;gap:4px;min-width:0}.field>span,.field-label{font-size:12px;color:var(--muted);font-weight:700}.input,input:not([type=radio],[type=checkbox]),select,textarea{background:#fbfdfc;border:1px solid #d3e0da;border-radius:9px;min-height:41px;width:100%;color:var(--ink);padding:8px 11px;transition:box-shadow var(--fast)}textarea{resize:vertical;min-height:66px}.input-wrap{position:relative}.input-wrap>.icon{position:absolute;right:11px;top:11px;color:#668379;pointer-events:none}.input-wrap>input{padding-inline-start:37px!important}.search-options{position:absolute;z-index:6;top:calc(100% + 5px);inset-inline:0;background:white;border:1px solid #d3e0da;border-radius:10px;box-shadow:0 15px 35px #113b3225;max-height:225px;overflow:auto}.search-options[hidden]{display:none}.option{width:100%;border:0;border-bottom:1px solid var(--sage);background:white;text-align:start;padding:9px 11px}.option:hover,.option:focus-visible{background:var(--sage)}.option strong,.option small{display:block}.pharmacy-meta{display:flex;gap:10px;margin-top:6px;font-size:11px;color:var(--muted)}.segmented{display:grid;grid-template-columns:1fr 1fr;gap:9px}.segment{position:relative;display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid #dce6e2;border-radius:10px;cursor:pointer;font-weight:700;font-size:12px;min-height:42px}.segment:has(:checked){border-color:#468276;background:#edf6f2;color:var(--teal);box-shadow:inset 0 0 0 1px #468276}.segment input{accent-color:var(--teal);margin-inline-start:auto;order:3}.segment .icon{width:16px}
+.btn,.icon-btn{border:1px solid transparent;border-radius:9px;min-height:38px;padding:7px 13px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:background var(--fast),transform var(--fast),box-shadow var(--fast);text-decoration:none;line-height:1.35}.btn .icon{width:16px;height:16px}.btn:hover:not(:disabled){transform:translateY(-1px)}.btn:active:not(:disabled){transform:scale(.975)}.primary{background:linear-gradient(135deg,var(--pine),var(--teal));color:white;box-shadow:inset 0 1px 0 #ffffff30,0 3px 8px #0b3b3223}.gold-btn{background:linear-gradient(135deg,#dfbe7f,#c49b50);border-color:#c19a56;color:#30210c}.secondary{background:white;border-color:#cfded7;color:var(--pine)}.secondary:hover,.icon-btn:hover{background:var(--sage)}.warning{background:#fff7ed;color:#9f350f;border-color:#fdba74}.danger{background:#fef2f2;border-color:#fca5a5;color:#b91c1c}.danger:hover{background:#b91c1c;color:white}.icon-btn{width:35px;height:35px;min-height:35px;padding:0;color:var(--pine);background:transparent}.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.spread{justify-content:space-between}.line-item{border:1px solid #dbe6e0;background:#f9fcfa;border-radius:11px;padding:10px;margin-bottom:8px;display:grid;gap:7px}.line-grid,.two-fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}.line-grid{grid-template-columns:minmax(0,1fr) 86px}.meter{height:7px;background:#d7ece0;border-radius:10px;overflow:hidden;display:flex}.meter i{height:100%}.meter .held{background:var(--gold)}.meter .requested{background:#497cab}.meter.error{background:#fca5a5}.meter-legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:3px}.meter-legend span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-inline-end:4px;background:#8fbba6}.meter-legend span:nth-child(2)::before{background:var(--gold)}.meter-legend span:nth-child(3)::before{background:#497cab}.error-text{color:#b91c1c;font-size:11px}.shake{animation:shake .28s ease}@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}.counter{font-size:11px;color:var(--muted);text-align:left}.form-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;border:1px solid var(--status-border,#d6e4dd);background:var(--status-bg,#eef5f1);color:var(--status-text,#235a48);font-size:11px;font-weight:700;line-height:1.45;white-space:nowrap}.badge::before{content:"";width:6px;height:6px;background:currentColor;border-radius:50%;flex:none}.neutral{--status-bg:#f1f3f5;--status-border:#e2e8f0;--status-text:#475569}.trial-badge{--status-bg:#fbf6ec;--status-border:#ecd8ac;--status-text:#715321}.status-0{--status-bg:#eff6ff;--status-text:#1d4ed8;--status-border:#bfdbfe}.status-1{--status-bg:#f0fdfa;--status-text:#0f766e;--status-border:#99f6e4}.status-2{--status-bg:#faf5ff;--status-text:#6d28d9;--status-border:#ddd6fe}.status-3{--status-bg:#fffbeb;--status-text:#a24b0a;--status-border:#fde68a}.status-4{--status-bg:#fff7ed;--status-text:#a83a0c;--status-border:#fed7aa}.status-5{--status-bg:#fefce8;--status-text:#85520a;--status-border:#fef08a}.status-6{--status-bg:#ecfdf5;--status-text:#047857;--status-border:#a7f3d0}.status-7{--status-bg:#fef2f2;--status-text:#b91c1c;--status-border:#fecaca}.return-card{padding:12px;border:1px solid #ebe6d9;border-radius:11px;margin-bottom:10px;background:white}.return-card p{font-size:12px;margin:4px 0 9px}.reason{background:#fff7e9;color:#804510;padding:8px 10px;border-radius:8px;border-inline-start:3px solid #e2a959;font-size:12px}.workflow-list{padding:2px 0;margin:0;list-style:none;display:grid;gap:9px}.workflow-list li{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:12px}.workflow-list .step-number{border-radius:50%}.workflow-list li:first-child{color:var(--teal);font-weight:800}.workflow-list li:first-child .step-number{background:var(--teal);color:white}
+.tabs{display:flex;gap:6px;overflow:auto;padding:11px 14px;border-bottom:1px solid var(--line)}.tab{display:flex;align-items:center;gap:7px;white-space:nowrap;border:1px solid transparent;border-radius:8px;padding:7px 11px;background:transparent;color:var(--muted);font-weight:700}.tab.active{background:var(--sage);border-color:#d5e5db;color:var(--pine)}.tab b{font-size:11px;background:#fff;border-radius:6px;padding:0 5px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;text-align:start}th,td{padding:11px 13px;text-align:start;border-bottom:1px solid #e8eeeb}th{background:#f3f7f5;color:#43594f;font:700 12px/1.4 Cairo,Tahoma,sans-serif;white-space:nowrap}td{font-size:13px}tbody tr:nth-child(even){background:#f9fbfa}tbody tr:hover{background:#edf3f1}.empty{color:var(--muted);padding:24px;text-align:center}.request-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.request-toolbar .input-wrap{width:min(300px,100%)}.stagger{animation:rise .3s cubic-bezier(.16,1,.3,1) both;animation-delay:var(--delay,0ms)}@keyframes rise{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+dialog{border:0;color:var(--ink);box-shadow:0 24px 48px #0b3b3250}dialog::backdrop{background:#0a281f50;backdrop-filter:blur(6px)}.drawer{position:fixed;inset:0 auto 0 0;margin:0;width:min(690px,100%);height:100dvh;max-width:none;max-height:none;border-radius:0 19px 19px 0;padding:0}.drawer[open]{display:flex;flex-direction:column;animation:drawer-in .35s cubic-bezier(.16,1,.3,1)}@keyframes drawer-in{from{transform:translateX(-100%)}to{transform:none}}.dialog-header{padding:16px 19px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line)}.dialog-body{padding:17px 19px;overflow:auto;flex:1;display:grid;gap:13px;align-content:start}.decision{padding:14px 19px;background:#f9fbfa;border-top:1px solid var(--line)}.decision.fin{background:#fbf6ec}.modal{width:min(510px,calc(100% - 28px));padding:0;border-radius:15px}.modal[open]{animation:rise .25s ease both}.stepper{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;padding:12px 3px;text-align:center;background:var(--paper);border-radius:11px}.stepper>div{position:relative;font-size:10px;color:var(--muted);padding-top:2px}.stepper>div+div::before{content:"";position:absolute;right:-50%;width:100%;height:1px;background:#cfded7;top:15px}.stepper .step-number{position:relative;z-index:1;margin:0 auto 4px;border-radius:50%;background:#e5ede8}.stepper .done .step-number{background:#d0e8dc;color:var(--teal)}.stepper .current .step-number{background:var(--teal);color:white;animation:pulse 2.3s infinite}@keyframes pulse{0%{box-shadow:0 0 0 0 #c8a25a70}70%,100%{box-shadow:0 0 0 8px #c8a25a00}}
+.upload{border:1px dashed #7aa596;border-radius:13px;background:#f4f9f6;padding:23px;display:grid;justify-items:center;gap:8px;text-align:center}.upload>input{max-width:320px}.upload progress{width:min(310px,100%);accent-color:var(--teal)}.toggle{appearance:none;width:46px;height:26px;border:0;border-radius:30px;background:#cbd5d0;cursor:pointer;position:relative;flex:none}.toggle::after{content:"";position:absolute;top:4px;right:4px;background:white;width:18px;height:18px;border-radius:50%;transition:transform var(--fast)}.toggle:checked{background:var(--teal)}.toggle:checked::after{transform:translateX(-20px)}.settings-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 0;border-bottom:1px solid var(--line)}.tier{background:#f5f9f6;border:1px solid #e2eae5;border-radius:8px;padding:8px 10px;font-size:12px}.price{font-weight:800;color:var(--pine);font-size:20px}.sub-card{border:1px solid #dbe6e0;border-radius:10px;padding:11px;display:grid;gap:8px}.role-grid{display:grid;gap:6px}.role-choice{width:100%;justify-content:space-between}.login{min-height:100dvh;display:grid;grid-template-columns:1fr 1fr}.login-brand{position:relative;isolation:isolate;background:linear-gradient(140deg,#0d483c,#082e27);color:white;display:grid;align-content:center;gap:22px;padding:clamp(25px,6vw,90px)}.login-brand .orbit{top:auto;bottom:11%;opacity:.42}.login-brand p{color:#d0e0d9}.login-side{display:grid;place-items:center;padding:25px}.login-card{width:min(430px,100%);border-radius:24px;padding:clamp(20px,4vw,35px);display:grid;gap:14px}.login-card .muted{font-size:12px}.login-card .btn{width:100%}.toast-box{position:fixed;z-index:30;top:16px;left:16px;width:min(350px,calc(100% - 32px));background:#fff;border:1px solid #d7e9dc;border-inline-start:4px solid var(--teal);border-radius:10px;box-shadow:0 14px 32px #092c2435;padding:12px 14px;overflow:hidden;animation:rise .25s ease}.toast-box::after{content:"";position:absolute;bottom:0;right:0;height:2px;background:var(--gold);animation:timer 4s linear both}@keyframes timer{from{width:100%}to{width:0}}
+@media(max-width:1050px){.app-shell{grid-template-columns:218px minmax(0,1fr)}.columns{grid-template-columns:minmax(0,1.35fr) minmax(220px,1fr)}.orbit{left:7%}}
+@media(max-width:850px){.app-shell{display:block}.sidebar{position:fixed;inset:0 0 0 auto;width:260px;transform:translateX(105%);transition:transform .25s ease}.sidebar.open{transform:translateX(0);box-shadow:0 0 0 100vmax #092d2460}.mobile-menu{display:inline-flex!important}.topbar{height:59px}.page{padding-top:16px}.columns{grid-template-columns:minmax(0,1.4fr) minmax(215px,1fr)}}
+@media(max-width:610px){.columns,.login{grid-template-columns:1fr}.login-brand{min-height:230px;gap:12px}.login-side{padding:17px}.hero{min-height:132px;padding:17px}.hero h1,h1{font-size:23px}.hero p{max-width:76%;font-size:11px}.orbit{width:67px;left:8%;border-radius:18px;opacity:.6}.orbit .icon{width:30px;height:30px}.kpis{gap:6px}.kpi{min-height:76px;padding:7px;gap:4px;align-items:flex-start;flex-direction:column}.kpi .tile{display:none}.kpi .num{font-size:20px}.kpi small{font-size:10px}.top-tools{gap:3px}.top-tools .divider,.top-title>.icon,.top-tools>.trial-badge{display:none}.top-title h2{font-size:13px}.page{gap:13px}.card-header,.card-body{padding:12px}.form-footer,.notice{align-items:flex-start}.notice>span{align-items:flex-start}.notice button{white-space:nowrap}.request-toolbar{align-items:flex-start;flex-direction:column}.responsive-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.responsive-table,.responsive-table tbody,.responsive-table tr,.responsive-table td{display:block;width:100%}.responsive-table tr{margin-bottom:8px;border:1px solid var(--line);border-radius:9px;padding:4px 8px}.responsive-table td{display:flex;justify-content:space-between;align-items:center;gap:7px;padding:5px;border-bottom:1px solid #ebf0ed}.responsive-table td:last-child{border:0}.responsive-table td::before{content:attr(data-label);font-weight:700;font-size:11px;color:var(--muted)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;transition-duration:.01ms!important}}
 
+</style>
+</head>
+<body>
+<div id="app"></div>
+<dialog id="drawer" class="drawer" aria-labelledby="drawer-title"></dialog>
+<dialog id="modal" class="modal" aria-labelledby="modal-title"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden" xmlns="http://www.w3.org/2000/svg"><!-- Lucide icons --><symbol id="icon-Cross" viewBox="0 0 24 24"><path d="M4 9a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h4a1 1 0 0 1 1 1v4a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-4a1 1 0 0 1 1-1h4a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2h-4a1 1 0 0 1-1-1V4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4a1 1 0 0 1-1 1z"/></symbol><symbol id="icon-ClipboardPen" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M21.34 15.664a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/><path d="M8 22H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></symbol><symbol id="icon-Inbox" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol><symbol id="icon-Users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol><symbol id="icon-ChartNoAxesCombined" viewBox="0 0 24 24"><path d="M12 16v5"/><path d="M16 14v7"/><path d="M20 10v11"/><path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"/><path d="M4 18v3"/><path d="M8 14v7"/></symbol><symbol id="icon-Calculator" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></symbol><symbol id="icon-Settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="icon-RotateCcw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol><symbol id="icon-PanelsTopLeft" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></symbol><symbol id="icon-UserRound" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol><symbol id="icon-LogOut" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol><symbol id="icon-Menu" viewBox="0 0 24 24"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol><symbol id="icon-ShieldCheck" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol><symbol id="icon-PackageCheck" viewBox="0 0 24 24"><path d="M12 22V12"/><path d="m16 17 2 2 4-4"/><path d="M21 11.127V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.32-.753"/><path d="M3.29 7 12 12l8.71-5"/><path d="m7.5 4.27 8.997 5.148"/></symbol><symbol id="icon-LogIn" viewBox="0 0 24 24"><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></symbol><symbol id="icon-Pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol><symbol id="icon-Store" viewBox="0 0 24 24"><path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5"/><path d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244"/><path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05"/></symbol><symbol id="icon-CircleCheck" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol><symbol id="icon-Plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol><symbol id="icon-GitBranch" viewBox="0 0 24 24"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></symbol><symbol id="icon-Trash2" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol><symbol id="icon-Search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol><symbol id="icon-CalendarClock" viewBox="0 0 24 24"><path d="M16 14v2.2l1.6 1"/><path d="M16 2v4"/><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M3 10h5"/><path d="M8 2v4"/><circle cx="16" cy="16" r="6"/></symbol><symbol id="icon-Send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></symbol><symbol id="icon-ClipboardList" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></symbol><symbol id="icon-ArrowUpLeft" viewBox="0 0 24 24"><path d="M7 17V7h10"/><path d="M17 17 7 7"/></symbol><symbol id="icon-Download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol><symbol id="icon-ArrowLeft" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol><symbol id="icon-X" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol><symbol id="icon-Check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol><symbol id="icon-LockKeyhole" viewBox="0 0 24 24"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></symbol><symbol id="icon-Upload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol><symbol id="icon-FileSpreadsheet" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/></symbol><symbol id="icon-Play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol><symbol id="icon-Pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol><symbol id="icon-Clock3" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6h4"/></symbol></svg>
+<!--
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+—-
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-->
+<script>
+'use strict';
+
+const roles = {
+  rep: { label: `المندوب`, title: `مساحة المندوب`, icon: `ClipboardPen`, description: `ابحث عن صيدلية، تحقق من رصيد الباتش، وتابع طلباتك من مكان واحد.` },
+  head: { label: `رئيس قسم الطلبيات`, title: `مراجعة الطلبيات`, icon: `Inbox`, description: `راجع طلبات المرتجعات وحولها للمشرف أو اعدها للمندوب للتعديل.` },
+  supervisor: { label: `المشرف`, title: `متابعة الفريق`, icon: `Users`, description: `راجع طلبات فريقك وتابع تقدمها في مراحل الاعتماد اللاحقة.` },
+  manager: { label: `مدير السوق`, title: `طلبات السوق`, icon: `ChartNoAxesCombined`, description: `راجع السندات المعتمدة من المشرفين وحولها للمراجعة المالية.` },
+  finance: { label: `المالية`, title: `المالية والتصدير`, icon: `Calculator`, description: `راجع الكميات المدفوعة والمجانية والاسعار التاريخية قبل اعتماد التصدير.` },
+  admin: { label: `مدير النظام`, title: `مركز الادارة`, icon: `Settings`, description: `ادر الحسابات وملفات المبيعات والربط واستقبال طلبات الفرق.` },
+};
+
+const statuses = [
+  `بانتظار رئيس قسم الطلبيات`, `بانتظار المشرف`, `بانتظار مدير السوق`, `بانتظار المالية`,
+  `معاد لرئيس قسم الطلبيات`, `معاد للمندوب`, `جاهز للتصدير`, `مرفوض نهائيا`,
+];
+const steps = [`المندوب`, `رئيس الطلبيات`, `المشرف`, `مدير السوق`, `المالية`];
+const pharmacies = [
+  { code: `10031`, name: `صيدلية الياسمين - خلدا`, supervisor: `مشرف فريق عمان` },
+  { code: `10218`, name: `صيدلية الروابي - تلاع العلي`, supervisor: `مشرف فريق عمان` },
+  { code: `10406`, name: `صيدلية الندى - الجبيهة`, supervisor: `مشرف فريق عمان` },
+];
+const batches = [
+  { id: `B24081`, product: `الصنف التجريبي أ`, purchased: 24, paid: 20, free: 4, held: 6, latest: 2, newerPrice: 5, olderPrice: 4, approved: true },
+  { id: `B25017`, product: `الصنف التجريبي ب`, purchased: 16, paid: 12, free: 4, held: 2, latest: 3, newerPrice: 6, olderPrice: 5, approved: true },
+  { id: `B25044`, product: `الصنف التجريبي ج`, purchased: 18, paid: 18, free: 0, held: 0, latest: 4, newerPrice: 3.5, olderPrice: 3, approved: false },
+];
+const batchCodes = { 10031: [`B24081`, `B25017`, `B25044`], 10218: [`B25017`, `B25044`], 10406: [`B24081`, `B25044`] };
+const sampleStatuses = [5, 5, 0, 4, 1, 2, 3, 6, 7];
+const accountNames = [`مندوب تجريبي`, `رئيس الطلبيات التجريبي`, `مشرف فريق عمان`, `مدير السوق التجريبي`, `حساب المالية التجريبي`, `حساب الادارة المحمي`];
+const state = {
+  role: `rep`, screen: `app`, verified: new Set(), tab: 0, page: `builder`, filter: ``, intake: true, trial: null,
+  trialResumed: false, uploads: [], selectedFile: null, uploadJob: null, uploadTimer: null, accountScopes: {},
+  draft: { pharmacy: ``, type: `بضاعة جيدة`, note: ``, lines: [{ batch: ``, quantity: 1 }] },
+  requests: sampleStatuses.map((status, index) => ({
+    id: 1028 + index, pharmacy: pharmacies[index % pharmacies.length].code, status,
+    lines: [{ batch: batches[index % 2].id, quantity: index % 4 + 1 }],
+    type: index % 2 ? `منتهية الصلاحية` : `بضاعة جيدة`,
+    rep: accountNames[0], team: `عمان`, date: `16-12-2026`,
+    note: index === 1 ? `يرجى مراجعة الكمية المسجلة للباتش.` : ``,
+    reason: status === 5 ? (index ? `يرجى مراجعة الكمية مع الصيدلية.` : `الكمية تحتاج الى مراجعة قبل اعادة الارسال.`) : status === 4 ? `يرجى مراجعة توزيع الكميات.` : status === 7 ? `تم رفض السند في المعاينة.` : ``,
+  })),
+};
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const app = $(`#app`);
+const drawer = $(`#drawer`);
+const modal = $(`#modal`);
+let toastTimer;
+let nextId = 1040;
+let openRequest = null;
+
+const escapeHtml = value => String(value ?? ``).replace(/[&<>"']/g, token => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+})[token]);
+const icon = name => `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-${name}"></use></svg>`;
+const button = (label, action, style = `secondary`, symbol = ``, attrs = ``) =>
+  `<button type="button" class="btn ${style}" data-action="${action}" ${attrs}>${symbol ? icon(symbol) : ``}${label}</button>`;
+const iconButton = (label, action, symbol, attrs = ``) =>
+  `<button type="button" class="icon-btn" data-action="${action}" aria-label="${label}" title="${label}" ${attrs}>${icon(symbol)}</button>`;
+const badge = (label, style = ``) => `<span class="badge ${style}">${label}</span>`;
+const statusBadge = value => badge(statuses[value], `status-${value}`);
+const pharmacy = code => pharmacies.find(item => item.code === String(code));
+const batch = id => batches.find(item => item.id === id);
+const trialActive = () => Boolean(state.trial && Date.now() < state.trial.end);
+const selectedRole = () => roles[state.role];
+const requestLabel = id => `RT-${id}`;
+const currentAccount = () => accountNames[Object.keys(roles).indexOf(state.role)];
+const money = amount => new Intl.NumberFormat(`en-JO`, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
+const tile = (symbol, color = ``) => `<span class="tile ${color}">${icon(symbol)}</span>`;
+const brand = () => `<div class="brand"><span class="brand-mark">${icon(`Cross`)}</span><div><span class="brand-name">دار الدواء</span><small class="brand-sub" lang="en">DAR AL DAWA</small></div></div>`;
+const hero = (title, description, symbol, label = `منصة ادارة المرتجعات`) => `<section class="hero stagger"><div><span class="eyebrow">${label}</span><h1>${title}</h1><p>${description}</p></div><span class="orbit" aria-hidden="true">${icon(symbol)}</span></section>`;
+const sectionTitle = (title, description, symbol, color = ``) => `<div class="card-heading">${tile(symbol, color)}<div><h2>${title}</h2>${description ? `<p>${description}</p>` : ``}</div></div>`;
+const kpi = (label, value, symbol, color) => `<div class="kpi">${tile(symbol, color)}<div><strong class="num">${value}</strong><small>${label}</small></div></div>`;
+const field = (label, control) => `<label class="field"><span>${label}</span>${control}</label>`;
+const step = (number, label) => `<div class="step-label"><span class="step-number">${number}</span>${label}</div>`;
+const reception = () => badge(state.intake ? `الاستقبال مفتوح` : `الاستقبال مغلق`, state.intake ? `` : `neutral`);
+const rowsFor = status => state.requests.filter(order => order.status === status);
+const repReturns = () => rowsFor(5).filter(order => order.rep === accountNames[0]);
+
+function notify(message) {
+  clearTimeout(toastTimer);
+  $(`#toast`).innerHTML = `<div class="toast-box">${escapeHtml(message)}</div>`;
+  toastTimer = setTimeout(() => { $(`#toast`).replaceChildren(); }, 4000);
+}
+
+function nav(label, page, symbol, count = null) {
+  const active = state.page === page;
+  return `<button class="nav-button ${active ? `active` : ``}" data-action="navigate" data-page="${page}" ${active ? `aria-current="page"` : ``}>${icon(symbol)}${label}${count === null ? `` : `<span class="nav-count num">${count}</span>`}</button>`;
+}
+
+function render() {
+  if (state.screen === `login`) {
+    app.innerHTML = login();
+    return;
+  }
+  const role = selectedRole();
+  const links = state.role === `rep`
+    ? nav(`انشاء طلب مرتجع`, `builder`, `ClipboardPen`) + nav(`طلبات معادة للتعديل`, `returned`, `RotateCcw`, repReturns().length)
+    : nav(role.title, `workspace`, role.icon);
+  const title = state.role === `rep` && state.page === `returned` ? `الطلبات المعادة للتعديل` : role.title;
+  app.innerHTML = `<div class="app-shell"><aside class="sidebar" id="side-nav">
+    ${brand()}<div><div class="side-label">مساحة العمل</div><nav class="side-nav" aria-label="مساحة العمل">${links}</nav></div>
+    <div class="side-bottom"><button class="side-action" data-action="roles">${icon(`PanelsTopLeft`)} واجهات المعاينة</button>
+    <div class="profile"><span class="avatar">${icon(`UserRound`)}</span><div><strong>${currentAccount()}</strong><small>${state.verified.has(state.role) ? `تم تاكيد الهوية في المعاينة` : role.label}</small></div>${iconButton(`شاشة الدخول`, `login`, `LogOut`)}</div></div>
+  </aside><div><header class="topbar"><div class="top-title"><button type="button" class="icon-btn mobile-menu" data-action="menu" aria-controls="side-nav" aria-expanded="false" aria-label="القائمة">${icon(`Menu`)}</button>${icon(`PanelsTopLeft`)}<h2>${title}</h2></div>
+    <div class="top-tools">${reception()}${trialActive() ? badge(`تجربة محدودة`, `trial-badge`) : badge(`معاينة تفاعلية`, `trial-badge`)}<span class="divider"></span>${iconButton(`تبديل واجهة المعاينة`, `roles`, `Users`)}</div></header>
+    <main class="page" id="main-content">${state.verified.has(state.role) ? `` : `<div class="notice"><span>${icon(`ShieldCheck`)} اكد هويتك لتجربة اجراءات هذا الدور.</span>${button(`تاكيد هويتي كـ ${role.label}`, `verify`, `secondary`)}</div>`}
+    ${state.role === `rep` ? repPage() : state.role === `admin` ? adminPage() : queuePage()}
+    </main></div></div>`;
+  updateAdminTimer();
+}
+
+function login() {
+  return `<main class="login"><section class="login-brand">${brand()}<div><span class="eyebrow">منصة ادارة المرتجعات</span><h1>دقة في الرصيد، شفافية في القرار</h1></div><span class="orbit">${icon(`PackageCheck`)}</span></section>
+    <section class="login-side"><div class="card login-card"><div><h1>تسجيل الدخول</h1><p class="muted">اختر دورا لتجربة مساحة العمل.</p></div>
+    <form id="login-form" class="stack">
+    ${field(`البريد الالكتروني`, `<input type="email" autocomplete="off" readonly value="preview@example.com">`)}
+    ${field(`كلمة المرور`, `<input type="password" autocomplete="off" readonly value="preview-only">`)}
+    ${field(`الدور في المعاينة`, `<select name="role">${Object.entries(roles).map(([id, role]) => `<option value="${id}" ${state.role === id ? `selected` : ``}>${role.label}</option>`).join(``)}</select>`)}
+    <button class="btn primary" type="submit">${icon(`LogIn`)} دخول المعاينة</button></form></div></section></main>`;
+}
+
+function returnedCard(order) {
+  return `<article class="return-card"><div class="actions spread"><strong class="num" dir="ltr">${requestLabel(order.id)}</strong>${statusBadge(order.status)}</div>
+    <p>${escapeHtml(pharmacy(order.pharmacy)?.name)}</p><div class="reason">${escapeHtml(order.reason)}</div>
+    <div class="actions" style="margin-top:8px">${button(`تعديل الطلب`, `open-request`, `secondary`, `Pencil`, `data-id="${order.id}"`)}</div></article>`;
+}
+
+function repPage() {
+  const returned = repReturns();
+  return `${hero(state.page === `returned` ? `الطلبات المعادة للتعديل` : `انشاء طلب مرتجع`, state.page === `returned` ? `راجع سبب الاعادة وعدل الكميات ثم ارسل الطلب للمراجعة.` : selectedRole().description, `PackageCheck`)}
+  <div class="kpis">${kpi(`طلبات معادة للتعديل`, returned.length, `RotateCcw`, `gold`)}${kpi(`صيدليات ضمن النطاق`, pharmacies.length, `Store`, `blue`)}${kpi(`استقبال طلبات الفريق`, state.intake ? `مفتوح` : `مغلق`, `CircleCheck`, ``)}</div>
+  ${state.page === `returned` ? `<section class="card"><header class="card-header"><h2>طلبات تحتاج تعديل</h2>${button(`انشاء طلب`, `navigate`, `secondary`, `Plus`, `data-page="builder"`)}</header><div class="card-body">${returned.map(returnedCard).join(``) || `<p class="empty">لا توجد طلبات معادة حاليا.</p>`}</div></section>` : `<div class="columns"><section class="card" id="builder-card"><header class="card-header">${sectionTitle(`بيانات طلب المرتجع`, `حدد الصيدلية والباتشات والكميات المطلوبة`, `ClipboardPen`)}</header><div class="card-body" id="builder">${builder()}</div></section>
+    <div class="stack"><section class="card"><header class="card-header">${sectionTitle(`طلبات معادة للتعديل`, `طلبات تحتاج الى مراجعتك`, `RotateCcw`, `gold`)}</header><div class="card-body">${returned.slice(0, 2).map(returnedCard).join(``) || `<p class="empty">لا توجد طلبات معادة حاليا.</p>`}</div></section>
+    <section class="card"><header class="card-header">${sectionTitle(`مسار الموافقات`, ``, `GitBranch`)}</header><div class="card-body"><ol class="workflow-list">${steps.map((label, index) => `<li><span class="step-number">${index+1}</span>${label}</li>`).join(``)}</ol></div></section></div></div>`}`;
+}
+
+function quantityMessage(line, maximum) {
+  if (!line.batch) return ``;
+  if (!batch(line.batch)?.approved) return `رصيد هذا الباتش بانتظار الاعتماد.`;
+  if (!Number.isInteger(line.quantity) || line.quantity < 1) return `ادخل كمية صحيحة اكبر من صفر.`;
+  if (line.quantity > maximum) return `الكمية المطلوبة تتجاوز الرصيد المتاح (${maximum}).`;
+  return ``;
+}
+
+function balanceLine(line, available) {
+  const item = batch(line.batch);
+  if (!item) return ``;
+  const max = item.purchased || 1;
+  const held = Math.max(0, max - available);
+  const requested = Math.max(0, Math.min(available, line.quantity || 0));
+  const invalid = quantityMessage(line, available);
+  return `<div class="meter ${invalid ? `error` : ``}" aria-hidden="true"><i class="held" style="width:${100*held/max}%"></i><i class="requested" style="width:${100*requested/max}%"></i></div>
+    <div class="meter-legend"><span>المتاح ${available}</span><span>محجوز سابقا ${held}</span><span>المطلوب ${line.quantity || 0}</span></div>
+    <div class="meter-legend">الكمية المشتراة ${item.purchased}</div>${invalid ? `<p class="error-text" role="status">${invalid}</p>` : ``}`;
+}
+
+function availability(code, id, exemptId = null) {
+  const item = batch(id);
+  if (!item) return 0;
+  const savedReservations = state.requests
+    .filter(order => order.pharmacy === code && order.status !== 7 && order.id !== exemptId && (order.id >= 1040 || order.edited))
+    .flatMap(order => order.lines).filter(line => line.batch === id).reduce((total, line) => total + line.quantity, 0);
+  return Math.max(0, item.purchased - item.held - savedReservations);
+}
+
+function lineCard(line, index, options, code, editing = null) {
+  return `<div class="line-item"><div class="actions spread"><h3>السطر ${index+1}</h3>
+    ${editing || options.length < 2 ? `` : iconButton(`حذف السطر ${index+1}`, `remove-line`, `Trash2`, `data-index="${index}"`)}</div>
+    <div class="line-grid">${field(`الصنف والباتش`, editing
+      ? `<input readonly value="${escapeHtml(batch(line.batch)?.product ?? ``)} - ${escapeHtml(line.batch)}">`
+      : `<select data-field="batch" data-index="${index}" ${!code ? `disabled` : ``}><option value="">اختر الباتش</option>${batches.filter(item => batchCodes[code]?.includes(item.id)).map(item =>
+        `<option value="${item.id}" ${line.batch === item.id ? `selected` : ``} ${options.some((other, i) => i !== index && other.batch === item.id) ? `disabled` : ``}>${item.product} - ${item.id}</option>`).join(``)}</select>`)}
+    ${field(`الكمية`, `<input data-field="${editing ? `edit-quantity` : `quantity`}" data-index="${index}" type="number" inputmode="numeric" min="1" step="1" value="${line.quantity || ``}" ${line.batch ? `` : `disabled`}>`)}</div>
+    <div id="${editing ? `edit-` : ``}balance-${index}" ${line.batch ? `` : `hidden`}>${balanceLine(line, availability(code, line.batch, editing))}</div></div>`;
+}
+
+function canSubmit() {
+  const draft = state.draft;
+  const permitted = state.intake || (trialActive() && state.trial.pharmacy === draft.pharmacy && draft.lines.every(line => line.batch === state.trial.batch));
+  return Boolean(state.verified.has(`rep`) && permitted && draft.pharmacy && draft.note.length <= 500 &&
+    draft.lines.every(line => line.batch && !quantityMessage(line, availability(draft.pharmacy, line.batch))));
+}
+
+function builder() {
+  const draft = state.draft;
+  const location = pharmacy(draft.pharmacy);
+  const search = `<div class="input-wrap">${icon(`Search`)}<input id="pharmacy-search" type="search" role="combobox" aria-label="ابحث عن صيدلية" aria-autocomplete="list" aria-expanded="false" aria-controls="pharmacy-options" autocomplete="off" placeholder="ابحث باسم الصيدلية او الكود" value="${escapeHtml(location?.name ?? ``)}"><div class="search-options" id="pharmacy-options" role="listbox" aria-label="الصيدليات" hidden></div></div>`;
+  return `<div class="builder-section">${step(1, `الصيدلية`)}${search}${location ? `<div class="pharmacy-meta"><span>الكود <bdi>${location.code}</bdi></span><span>المشرف · ${location.supervisor}</span></div>` : ``}</div>
+    <div class="builder-section">${step(2, `نوع المرتجع`)}<div class="segmented">${[[`بضاعة جيدة`, `PackageCheck`], [`منتهية الصلاحية`, `CalendarClock`]].map(([label, symbol]) => `<label class="segment">${icon(symbol)}${label}<input type="radio" name="return-type" value="${label}" ${draft.type === label ? `checked` : ``}></label>`).join(``)}</div></div>
+    <div class="builder-section"><div class="actions spread">${step(3, `سطور الطلب`)}${button(`اضافة سطر`, `add-line`, `secondary`, `Plus`, draft.lines.length >= 4 ? `disabled` : ``)}</div>
+    ${draft.lines.map((line, index) => lineCard(line, index, draft.lines, draft.pharmacy)).join(``)}</div>
+    <div class="builder-section">${step(4, `ملاحظة الطلب`)}<textarea id="draft-note" aria-label="ملاحظة الطلب" maxlength="500" placeholder="اضف ملاحظة عند الحاجة">${escapeHtml(draft.note)}</textarea>
+    <div class="form-footer"><span class="counter" id="note-count" dir="ltr">${draft.note.length} / 500</span>${button(`ارسال الطلب لرئيس قسم الطلبيات`, `submit-draft`, `primary`, `Send`, `id="submit-draft" ${canSubmit() ? `` : `disabled`}`)}</div></div>`;
+}
+
+function refreshBuilder() {
+  $(`#builder`).innerHTML = builder();
+}
+
+function showPharmacies(query = ``) {
+  const options = $(`#pharmacy-options`);
+  const input = $(`#pharmacy-search`);
+  const list = pharmacies.filter(item => `${item.name} ${item.code}`.includes(query.trim()));
+  options.hidden = false;
+  input.setAttribute(`aria-expanded`, `true`);
+  options.innerHTML = list.map(item => `<button type="button" id="pharmacy-${item.code}" role="option" aria-selected="false" tabindex="-1" class="option" data-action="choose-pharmacy" data-code="${item.code}"><strong>${item.name}</strong><small>${item.code} · ${item.supervisor}</small></button>`).join(``) || `<div class="empty">لا توجد صيدليات مطابقة.</div>`;
+  input.removeAttribute(`aria-activedescendant`);
+}
+
+function hidePharmacies() {
+  const options = $(`#pharmacy-options`);
+  if (!options) return;
+  options.hidden = true;
+  const input = $(`#pharmacy-search`);
+  input.setAttribute(`aria-expanded`, `false`);
+  input.removeAttribute(`aria-activedescendant`);
+}
+
+function queueTabs() {
+  if (state.role === `head`) return [[`الطلبات الجديدة`, rowsFor(0)], [`الطلبات المعادة للمراجعة`, rowsFor(4)]];
+  if (state.role === `supervisor`) {
+    const team = state.requests.filter(order => order.team === `عمان`);
+    return [[`بانتظار قراري`, team.filter(order => order.status === 1)], [`تحت المتابعة`, team.filter(order => [2, 3, 6].includes(order.status))]];
+  }
+  if (state.role === `manager`) return [[`محولة من المشرفين`, rowsFor(2)]];
+  return [[`المراجعة المالية`, rowsFor(3)], [`المعتمدات للتصدير`, rowsFor(6)]];
+}
+
+function tabs(labels) {
+  return `<nav class="tabs" aria-label="اقسام مساحة العمل">${labels.map(([label, count], index) =>
+    `<button type="button" class="tab ${state.tab === index ? `active` : ``}" ${state.tab === index ? `aria-current="page"` : ``} data-action="tab" data-tab="${index}">${label}${count == null ? `` : `<b>${count}</b>`}</button>`).join(``)}</nav>`;
+}
+
+function table(headers, rows, mobile = true) {
+  return rows.length ? `<div class="table-wrap"><table class="${mobile ? `responsive-table` : ``}"><thead><tr>${headers.map(label => `<th scope="col">${label}</th>`).join(``)}</tr></thead><tbody>${rows.map((row, index) => `<tr class="stagger" style="--delay:${Math.min(index, 8)*35}ms">${row.map((cell, i) => `<td data-label="${headers[i]}">${cell}</td>`).join(``)}</tr>`).join(``)}</tbody></table></div>` : `<div class="empty">لا توجد نتائج في هذه القائمة.</div>`;
+}
+
+function queueTable() {
+  const orders = queueTabs()[state.tab][1].filter(order => `${requestLabel(order.id)} ${pharmacy(order.pharmacy).name} ${order.rep}`.toLowerCase().includes(state.filter.toLowerCase().trim()));
+  return table([`رقم السند`, `الصيدلية`, `المندوب`, `نوع المرتجع`, `الحالة`, `الاجراء`], orders.map(order => [
+    `<strong class="num" dir="ltr">${requestLabel(order.id)}</strong>`, escapeHtml(pharmacy(order.pharmacy).name),
+    escapeHtml(order.rep), escapeHtml(order.type), statusBadge(order.status),
+    button(`فتح السند`, `open-request`, `secondary`, `ArrowUpLeft`, `data-id="${order.id}"`),
+  ]));
+}
+
+function queuePage() {
+  const groups = queueTabs();
+  const group = groups[state.tab];
+  const role = selectedRole();
+  return `${hero(role.title, role.description, role.icon)}
+    <div class="kpis">${kpi(groups[0][0], groups[0][1].length, `Inbox`, `gold`)}${kpi(groups[1]?.[0] ?? `الصيدليات ضمن المعاينة`, groups[1]?.[1].length ?? pharmacies.length, `ClipboardList`, `blue`)}${kpi(`استقبال طلبات الفريق`, state.intake ? `مفتوح` : `مغلق`, `CircleCheck`, ``)}</div>
+    <section class="card"><header class="card-header">${sectionTitle(`قائمة السندات`, ``, `ClipboardList`)}</header>${tabs(groups.map(([label, orders]) => [label, orders.length]))}
+    <div class="card-body"><div class="request-toolbar"><div class="input-wrap">${icon(`Search`)}<input type="search" id="queue-search" aria-label="بحث في السندات" placeholder="ابحث برقم السند او الصيدلية" value="${escapeHtml(state.filter)}"></div>
+    ${state.role === `finance` && state.tab === 1 ? `<div class="actions">${button(`تنزيل ملف Excel`, `export`, `gold-btn`, `Download`, group[1].length ? `` : `disabled`)}<small>التنزيل لا يثبت الفوترة.</small></div>` : ``}</div><div id="queue-table">${queueTable()}</div></div></section>`;
+}
+
+function progressTracker(order) {
+  const position = [1, 2, 3, 4, 1, 0, 5, -1][order.status];
+  return `<div class="stepper" aria-label="مسار الموافقات">${steps.map((label, index) => `<div class="${index < position ? `done` : index === position ? `current` : ``}" ${index === position ? `aria-current="step"` : ``}><span class="step-number">${index < position ? `✓` : index + 1}</span>${label}</div>`).join(``)}</div>`;
+}
+
+function financialLimits(line) {
+  const item = batch(line.batch);
+  return { paid: Math.max(0, item.paid - Math.min(item.paid, item.held)), free: item.free };
+}
+
+function pricing(line, paid) {
+  const item = batch(line.batch);
+  const newer = Math.min(paid, item.latest);
+  const older = paid - newer;
+  return { newer, older, free: line.quantity - paid, total: newer*item.newerPrice + older*item.olderPrice };
+}
+
+function priceTiers(line, paid) {
+  const item = batch(line.batch);
+  const cost = pricing(line, paid);
+  return `<strong>شرائح السعر من الاحدث للاقدم</strong><div dir="ltr">${cost.newer ? `<div>${cost.newer} × ${money(item.newerPrice)} = ${money(cost.newer*item.newerPrice)}</div>` : ``}
+    ${cost.older ? `<div>${cost.older} × ${money(item.olderPrice)} = ${money(cost.older*item.olderPrice)}</div>` : ``}
+    ${cost.free ? `<div>${cost.free} × 0.00 = 0.00</div>` : ``}</div><strong>اجمالي السطر <bdi>${money(cost.total)}</bdi> د.ا</strong>`;
+}
+
+function financeLines(order) {
+  return order.lines.map((line, index) => {
+    const split = openRequest.splits[index];
+    const limit = financialLimits(line);
+    return `<div class="sub-card"><h3>${batch(line.batch).product} · <bdi>${line.batch}</bdi></h3><small>كمية السطر ${line.quantity}</small><div class="two-fields">
+    ${field(`مدفوع · المتبقي ${limit.paid}`, `<input data-field="paid" data-index="${index}" type="number" min="${Math.max(0,line.quantity-limit.free)}" max="${Math.min(line.quantity,limit.paid)}" step="1" value="${split}">`)}
+    ${field(`مجاني · المتبقي ${limit.free}`, `<input data-field="free" data-index="${index}" type="number" min="${Math.max(0,line.quantity-limit.paid)}" max="${Math.min(line.quantity,limit.free)}" step="1" value="${line.quantity-split}">`)}</div>
+    <div class="tier" id="tier-${index}">${priceTiers(line, split)}</div></div>`;
+  }).join(``);
+}
+
+function validPricing() {
+  return openRequest.order.lines.every((line, index) => {
+    const limit = financialLimits(line);
+    const paid = openRequest.splits[index];
+    return Number.isInteger(paid) && paid >= 0 && paid <= limit.paid && line.quantity - paid >= 0 && line.quantity - paid <= limit.free;
+  });
+}
+
+function totalPricing() {
+  return openRequest.order.lines.reduce((sum, line, index) => sum + pricing(line, openRequest.splits[index]).total, 0);
+}
+
+function editValid() {
+  const { order, lines } = openRequest;
+  return lines.every(line => !quantityMessage(line, availability(order.pharmacy, line.batch, order.id)));
+}
+
+function decisionDock(order) {
+  const approved = state.verified.has(state.role);
+  const permission = approved ? `` : `disabled`;
+  const decision = (label, target, style, symbol) => button(label, `decision`, style, symbol, `data-target="${target}" ${permission}`);
+  if (state.role === `rep` && order.status === 5) return `<div class="actions">${button(`اعادة الارسال`, `resubmit`, `primary`, `Send`, `id="resubmit" ${approved && editValid() ? `` : `disabled`}`)}</div>`;
+  if (state.role === `head` && [0,4].includes(order.status)) return `<div class="actions">${decision(`تحويل للمشرف`,1,`primary`,`ArrowLeft`)}${decision(`اعادة للمندوب`,5,`warning`,`RotateCcw`)}${decision(`رفض نهائي وتحرير الحجز`,7,`danger`,`X`)}</div>`;
+  if (state.role === `supervisor` && order.status === 1) return `<div class="actions">${decision(`اعتماد وتحويل لمدير السوق`,2,`primary`,`Check`)}${decision(`اعادة لرئيس الطلبيات`,4,`warning`,`RotateCcw`)}</div>`;
+  if (state.role === `manager` && order.status === 2) return `<div class="actions">${decision(`اعتماد وتحويل للمالية`,3,`primary`,`Check`)}${decision(`اعادة لرئيس الطلبيات`,4,`warning`,`RotateCcw`)}</div>`;
+  if (state.role === `finance` && order.status === 3) return `<div class="actions spread"><div><small>اجمالي السند</small><div class="price"><bdi id="invoice-total">${money(totalPricing())}</bdi> د.ا</div></div>${button(`اعتماد مالي وتحويل للتصدير`,`decision`,`gold-btn`,`Check`, `id="finance-approve" data-target="6" ${approved && validPricing() ? `` : `disabled`}`)}</div>`;
+  return `<small>عرض السند للقراءة</small>`;
+}
+
+function openDrawer(id) {
+  const order = state.requests.find(item => item.id === id);
+  if (!order) return;
+  const edit = state.role === `rep` && order.status === 5;
+  const finance = state.role === `finance` && order.status === 3;
+  openRequest = {
+    order, status: order.status,
+    lines: order.lines.map(line => ({ ...line })),
+    splits: order.lines.map(line => Math.min(line.quantity, financialLimits(line).paid)),
+  };
+  drawer.innerHTML = `<header class="dialog-header"><div><h2 id="drawer-title">سند المرتجع <bdi>${requestLabel(order.id)}</bdi></h2><small>${escapeHtml(pharmacy(order.pharmacy).name)}</small></div>${iconButton(`اغلاق التفاصيل`, `close-drawer`, `X`)}</header><div class="dialog-body">
+    <div class="actions spread">${statusBadge(order.status)}<small><bdi>${order.date}</bdi></small></div>${progressTracker(order)}
+    <div class="two-fields"><div><small>المندوب</small><div>${escapeHtml(order.rep)}</div></div><div><small>نوع المرتجع</small><div>${escapeHtml(order.type)}</div></div></div>
+    ${order.reason ? `<div class="reason">${escapeHtml(order.reason)}</div>` : ``}${order.note ? `<div class="sub-card"><strong>ملاحظة المندوب</strong><p>${escapeHtml(order.note)}</p></div>` : ``}
+    <h3>سطور الطلب</h3>${edit ? openRequest.lines.map((line,index) => lineCard(line,index,openRequest.lines,order.pharmacy,order.id)).join(``)
+      : finance ? financeLines(order) : table([`الصنف`,`الباتش`,`الكمية`],order.lines.map(line => [batch(line.batch).product,`<bdi>${line.batch}</bdi>`,line.quantity]),false)}
+    </div><footer class="decision ${finance ? `fin` : ``}">${decisionDock(order)}</footer>`;
+  drawer.showModal();
+}
+
+function dialog(title, body) {
+  modal.innerHTML = `<header class="dialog-header"><h2 id="modal-title">${title}</h2>${iconButton(`اغلاق`, `close-modal`, `X`)}</header><div class="dialog-body">${body}</div>`;
+  modal.showModal();
+}
+
+function setRole(role) {
+  if (!roles[role]) return;
+  state.role = role;
+  state.screen = `app`;
+  state.page = role === `rep` ? `builder` : `workspace`;
+  state.tab = 0;
+  state.filter = ``;
+  modal.close();
+  drawer.close();
+  render();
+  window.scrollTo(0, 0);
+}
+
+function commitDecision(target, reason = ``) {
+  if (!state.verified.has(state.role) || !openRequest) return;
+  const { order, status } = openRequest;
+  if (order.status !== status) {
+    modal.close();
+    drawer.close();
+    render();
+    notify(`تغيرت حالة الطلب. تم تحديث القائمة.`);
+    return;
+  }
+  if ([4,5,7].includes(target) && (!reason.trim() || reason.length > 500)) return;
+  if (target === 6 && !validPricing()) return;
+  if (target === 6) order.financial = order.lines.map((line,index) => ({ paid: openRequest.splits[index], ...pricing(line,openRequest.splits[index]) }));
+  order.status = target;
+  order.reason = reason.trim();
+  modal.close();
+  drawer.close();
+  render();
+  notify(`تم تحديث السند في المعاينة.`);
+}
+
+const adminTabs = [`الحسابات`, `المبيعات والربط`, `سجل الرفع`, `الموافقات والتجربة المحدودة`, `النظام`];
+
+function accountTable() {
+  return table([`الحساب`, `الدور`, `النطاق`, `الحالة`, `الاجراء`], Object.entries(roles).filter(([id, role], index) =>
+    `${accountNames[index]} ${role.label}`.includes(state.filter.trim())).map(([id, role]) => {
+      const name = accountNames[Object.keys(roles).indexOf(id)];
+      return [`${id === `admin` ? icon(`LockKeyhole`) + ` ` : ``}${name}`, role.label, state.accountScopes[id] ?? `عمان`,
+        badge(id === `admin` ? `حساب محمي` : `نشط`, id === `admin` ? `trial-badge` : ``),
+        id === `admin` ? `—` : button(`ادارة النطاق`,`scope`,`secondary`,`Settings`,`data-role="${id}"`)];
+    }));
+}
+
+function adminPage() {
+  return `${hero(selectedRole().title, selectedRole().description, `Settings`)}
+    <div class="kpis">${kpi(`حسابات المعاينة`,accountNames.length,`Users`,`gold`)}${kpi(`عمليات الرفع`,state.uploads.length,`Upload`,`blue`)}${kpi(`استقبال طلبات الفريق`,state.intake ? `مفتوح` : `مغلق`,`CircleCheck`,``)}</div>
+    <section class="card"><header class="card-header">${sectionTitle(adminTabs[state.tab], ``, `Settings`)}</header>${tabs(adminTabs.map(label => [label,null]))}<div class="card-body">${adminContent()}</div></section>`;
+}
+
+function adminContent() {
+  const permission = state.verified.has(`admin`) ? `` : `disabled`;
+  if (state.tab === 0) return `<div class="request-toolbar"><div class="input-wrap">${icon(`Search`)}<input id="accounts-search" type="search" aria-label="بحث عن حساب" placeholder="ابحث عن حساب او دور" value="${escapeHtml(state.filter)}"></div></div><div id="account-table">${accountTable()}</div>`;
+  if (state.tab === 1) {
+    const job = state.uploadJob;
+    return `<div class="stack"><div class="actions"><a class="btn secondary" href="https://github.com/BaselGhanem/Return/raw/refs/heads/main/Batches/2025_Sales.xlsx" download>${icon(`Download`)} ملف المبيعات 2025</a><a class="btn secondary" href="https://github.com/BaselGhanem/Return/raw/refs/heads/main/Mapping.xlsx" download>${icon(`Download`)} ملف الربط</a></div>
+      <div class="upload" id="drop-zone">${tile(`FileSpreadsheet`)}<h3>معاينة ملف مبيعات او ربط</h3><small>اسحب ملف Excel او اختره من الجهاز. الرفع يحاكى داخل المعاينة.</small>
+      <input type="file" id="upload-file" accept=".xlsx" aria-label="ملف المبيعات او الربط"><span id="upload-name">${escapeHtml(state.selectedFile?.name ?? ``)}</span>
+      <div class="actions">${button(`بدء رفع تجريبي`,`start-upload`,`primary`,`Upload`,`id="start-upload" ${state.selectedFile && !job ? permission : `disabled`}`)}</div>
+      ${job ? `<progress id="upload-progress" max="100" value="${job.progress}" aria-label="تقدم الرفع"></progress><div class="actions">${job.status === `مكتمل` ? button(`اعتماد المعاينة`,`approve-upload`,`gold-btn`,`Check`,permission)
+        : button(job.status === `متوقف` ? `استئناف` : `ايقاف مؤقت`,`pause-upload`,`secondary`,job.status === `متوقف` ? `Play` : `Pause`)}${button(`الغاء العملية`,`cancel-upload`,`warning`,`X`)}</div>` : ``}</div>
+      <div class="sub-card"><h3>اعتماد ملف الربط</h3><small>ملف الربط يحدد المشرف لكل مندوب. نتائج التعارض تظهر بعد فحص الملف.</small><p id="mapping-result">${state.mappingResult ?? `لا توجد نتيجة تحقق حاليا.`}</p></div></div>`;
+  }
+  if (state.tab === 2) return table([`الملف`, `التاريخ`, `الحالة`], state.uploads.slice(-50).reverse().map(job => [
+    escapeHtml(job.name), escapeHtml(job.date), badge(job.status, {مكتمل:`status-6`,متوقف:`status-4`,جاري:`status-0`,ملغى:`neutral`}[job.status]),
+  ]));
+  if (state.tab === 3) return `<div class="stack"><div class="notice"><span>${icon(`Clock3`)}${state.intake ? `اغلق استقبال الفريق في تبويب النظام لتشغيل التجربة المحدودة.` : `تتيح التجربة ارسال طلب للصيدلية والباتش المحددين.`}</span></div>
+    <form id="trial-form" class="sub-card"><div class="two-fields">${field(`الصيدلية`, `<select name="pharmacy">${pharmacies.map(item => `<option value="${item.code}" ${state.trial?.pharmacy === item.code ? `selected` : ``}>${item.name}</option>`).join(``)}</select>`)}
+      ${field(`الباتش`, `<select name="batch">${batches.filter(item => item.approved).map(item => `<option value="${item.id}" ${state.trial?.batch === item.id ? `selected` : ``}>${item.id}</option>`).join(``)}</select>`)}</div>
+    <span id="trial-clock">${state.trial ? `جار تحديث وقت التجربة` : `لم تبدا التجربة`}</span>
+    <div class="actions"><button class="btn gold-btn" type="submit" ${state.intake || state.trial ? `disabled` : permission}>${icon(`Play`)} تجهيز الرصيد وبدء التجربة</button>
+    ${button(`استئناف لساعة واحدة`,`resume-trial`,`secondary`,`Clock3`,`id="resume-trial" ${state.intake || !state.trial || trialActive() || state.trialResumed ? `disabled` : permission}`)}</div></form>
+    <div class="sub-card"><h3>الموافقون الخمسة</h3>${Object.entries(roles).slice(0,5).map(([id,role],index) => `<div class="settings-row"><div><strong>${role.label}</strong><div><small>${accountNames[index]}</small></div></div>${badge(state.verified.has(id) ? `تم تاكيد الهوية` : `بانتظار التاكيد`, state.verified.has(id) ? `status-6` : `neutral`)}</div>`).join(``)}</div></div>`;
+  return `<div class="stack"><div class="sub-card"><label class="settings-row"><div><h3>استقبال طلبات الفريق</h3><p class="muted">فتح الاستقبال يوقف التجربة المحدودة تلقائيا.</p></div><input id="intake" class="toggle" type="checkbox" role="switch" ${state.intake ? `checked` : ``} ${permission}></label>${reception()}</div>
+    <div class="sub-card"><h3>صيانة سجل الكميات الادارية</h3><p class="muted">اعرض ملخص السندات والكميات المحجوزة في المعاينة.</p><div>${button(`عرض ملخص الكميات`,`audit`,`secondary`,`ClipboardList`)}</div></div></div>`;
+}
+
+function updateAdminTimer() {
+  const clock = $(`#trial-clock`);
+  if (!clock || !state.trial) return;
+  const seconds = Math.max(0, Math.ceil((state.trial.end - Date.now())/1000));
+  clock.textContent = seconds ? `الوقت المتبقي ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,`0`)}` : `انتهت نافذة التجربة`;
+  $(`#resume-trial`).disabled = Boolean(seconds || state.intake || state.trialResumed || !state.verified.has(`admin`));
+}
+setInterval(updateAdminTimer, 1000);
+
+function selectFile(file) {
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith(`.xlsx`)) {
+    notify(`اختر ملف Excel بامتداد xlsx.`);
+    return;
+  }
+  state.selectedFile = file;
+  $(`#upload-name`).textContent = `${file.name} · ${(file.size/1024).toFixed(1)} KB`;
+  $(`#start-upload`).disabled = !state.verified.has(`admin`) || Boolean(state.uploadJob);
+}
+
+function startUploadTimer() {
+  clearInterval(state.uploadTimer);
+  state.uploadTimer = setInterval(() => {
+    const job = state.uploadJob;
+    if (!job || job.status !== `جاري`) return;
+    job.progress = Math.min(100,job.progress+8);
+    const control = $(`#upload-progress`);
+    if (control) control.value = job.progress;
+    if (job.progress === 100) {
+      job.status = `مكتمل`;
+      clearInterval(state.uploadTimer);
+      if (state.role === `admin` && [1,2].includes(state.tab)) render();
+    }
+  }, 145);
+}
+
+function downloadWorkbook(rows) {
+  const encode = new TextEncoder();
+  const xml = text => escapeHtml(text).replaceAll(`&#39;`, `&apos;`);
+  const cells = rows.map((row,index) => `<row r="${index+1}">${row.map(value => typeof value === `number` ? `<c><v>${value}</v></c>` : `<c t="inlineStr"><is><t>${xml(value)}</t></is></c>`).join(``)}</row>`).join(``);
+  const files = {
+    '[Content_Types].xml': `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`,
+    '_rels/.rels': `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    'xl/workbook.xml': `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Returns" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+    'xl/worksheets/sheet1.xml': `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"/></sheetViews><sheetData>${cells}</sheetData></worksheet>`,
+  };
+  const parts = [], directory = [];
+  let offset = 0, directorySize = 0;
+  const header = (length, signature) => {
+    const bytes = new Uint8Array(length);
+    const view = new DataView(bytes.buffer);
+    view.setUint32(0,signature,true);
+    return {bytes, set16:(at,value)=>view.setUint16(at,value,true), set32:(at,value)=>view.setUint32(at,value,true)};
+  };
+  for (const [name, content] of Object.entries(files)) {
+    const path = encode.encode(name), data = encode.encode(content);
+    let crc = 0xffffffff;
+    for (const value of data) {
+      crc ^= value;
+      for (let bit=0;bit<8;bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+    }
+    crc ^= 0xffffffff;
+    const local = header(30,0x04034b50), center = header(46,0x02014b50);
+    local.set16(4,20); local.set32(14,crc); local.set32(18,data.length); local.set32(22,data.length); local.set16(26,path.length);
+    center.set16(4,20); center.set16(6,20); center.set32(16,crc); center.set32(20,data.length); center.set32(24,data.length);
+    center.set16(28,path.length); center.set32(42,offset);
+    parts.push(local.bytes,path,data);
+    directory.push(center.bytes,path);
+    offset += local.bytes.length + path.length + data.length;
+    directorySize += center.bytes.length + path.length;
+  }
+  const end = header(22,0x06054b50);
+  end.set16(8,Object.keys(files).length); end.set16(10,Object.keys(files).length); end.set32(12,directorySize); end.set32(16,offset);
+  const url = URL.createObjectURL(new Blob([...parts,...directory,end.bytes],{type:`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`}));
+  const anchor = document.createElement(`a`);
+  anchor.href = url;
+  anchor.download = `Returns_Demo.xlsx`;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url),3000);
+}
+
+function exportOrders() {
+  const headers = [`رقم السند`,`كود الصيدلية`,`اسم الصيدلية`,`الصنف`,`Batch`,`الكمية`,`مدفوع`,`مجاني`,`القيمة`];
+  const rows = rowsFor(6).flatMap(order => order.lines.map((line,index) => {
+    const financial = order.financial?.[index] ?? { paid: line.quantity, ...pricing(line,line.quantity) };
+    return [requestLabel(order.id),order.pharmacy,pharmacy(order.pharmacy).name,batch(line.batch).product,line.batch,line.quantity,financial.paid,financial.free,financial.total];
+  }));
+  if (rows.length) downloadWorkbook([headers,...rows]);
+}
+
+function submitDraft() {
+  if (!canSubmit()) return;
+  const draft = state.draft;
+  state.requests.push({
+    ...draft, lines: draft.lines.map(line => ({...line})), id: nextId++, status: 0, reason: ``,
+    rep: accountNames[0], team: `عمان`, date: new Intl.DateTimeFormat(`en-GB`,{timeZone:`Asia/Amman`}).format(new Date()).replaceAll(`/`,`-`),
+  });
+  state.draft = { pharmacy: ``, type: `بضاعة جيدة`, note: ``, lines: [{batch:``,quantity:1}] };
+  render();
+  notify(`تم ارسال طلب المرتجع في المعاينة.`);
+}
+
+const actions = {
+  navigate: ({page}) => { state.page = page; render(); window.scrollTo(0,0); },
+  menu: (_,control) => { control.setAttribute(`aria-expanded`,String($(`#side-nav`).classList.toggle(`open`))); },
+  login: () => { state.screen = `login`; render(); },
+  roles: () => dialog(`واجهات المعاينة`, `<div class="role-grid">${Object.entries(roles).map(([id,role]) => button(role.label,`role`,state.role === id ? `primary role-choice` : `secondary role-choice`,role.icon,`data-role="${id}"`)).join(``)}${button(`شاشة الدخول`,`login-dialog`,`secondary role-choice`,`LogIn`)}</div>`),
+  role: ({role}) => setRole(role),
+  'login-dialog': () => { modal.close(); actions.login(); },
+  verify: () => { state.verified.add(state.role); render(); notify(`تم تاكيد هوية الدور في المعاينة.`); },
+  tab: ({tab}) => { state.tab = Number(tab); state.filter = ``; render(); },
+  'choose-pharmacy': ({code}) => {
+    if (state.draft.pharmacy !== code) state.draft.lines = [{batch:``,quantity:1}];
+    state.draft.pharmacy = code;
+    refreshBuilder();
+    $(`#pharmacy-search`).focus();
+    hidePharmacies();
+  },
+  'add-line': () => {
+    if (state.draft.lines.length >= 4) return;
+    state.draft.lines.push({batch:``,quantity:1});
+    refreshBuilder();
+    $(`[data-field="batch"][data-index="${state.draft.lines.length-1}"]`).focus();
+  },
+  'remove-line': ({index}) => {
+    if (state.draft.lines.length > 1) state.draft.lines.splice(Number(index),1);
+    refreshBuilder();
+  },
+  'submit-draft': submitDraft,
+  'open-request': ({id}) => openDrawer(Number(id)),
+  'close-drawer': () => drawer.close(),
+  'close-modal': () => modal.close(),
+  resubmit: () => {
+    if (!state.verified.has(`rep`) || !openRequest || !editValid()) return;
+    if (openRequest.order.status !== 5) {
+      drawer.close(); render(); notify(`تغيرت حالة الطلب. تم تحديث القائمة.`);
+      return;
+    }
+    openRequest.order.lines = openRequest.lines;
+    openRequest.order.edited = true;
+    commitDecision(0);
+  },
+  decision: ({target}) => {
+    const status = Number(target);
+    if (![4,5,7].includes(status)) { commitDecision(status); return; }
+    const title = {4:`اعادة لرئيس الطلبيات`,5:`اعادة للمندوب`,7:`تاكيد الرفض النهائي`}[status];
+    dialog(title, `<form id="reason-form" data-target="${status}" class="stack">${status === 7 ? `<p class="reason">تاكيد الرفض يحرر الكميات المحجوزة لهذا السند.</p>` : ``}${field(`سبب القرار`,`<textarea id="decision-reason" required maxlength="500" autofocus></textarea>`)}<div id="reason-count" class="counter" dir="ltr">0 / 500</div><div class="actions"><button id="confirm-decision" type="submit" class="btn ${status === 7 ? `danger` : `warning`}" disabled>تاكيد القرار</button>${button(`الغاء`,`close-modal`)}</div></form>`);
+  },
+  export: exportOrders,
+  scope: ({role}) => dialog(`نطاق الحساب`,`<form id="scope-form" class="stack" data-role="${role}">${field(`نطاق المعاينة`,`<select name="scope">${[`عمان`,`الزرقاء`,`جميع المناطق`].map(scope => `<option ${(state.accountScopes[role] ?? `عمان`) === scope ? `selected` : ``}>${scope}</option>`).join(``)}</select>`)}<button class="btn primary" type="submit" ${state.verified.has(`admin`) ? `` : `disabled`}>حفظ نطاق المعاينة</button></form>`),
+  'start-upload': () => {
+    if (!state.verified.has(`admin`) || !state.selectedFile || state.uploadJob) return;
+    state.uploadJob = {name:state.selectedFile.name,date:new Date().toLocaleDateString(`en-GB`,{timeZone:`Asia/Amman`}),status:`جاري`,progress:0};
+    state.uploads.push(state.uploadJob); state.selectedFile=null; render(); startUploadTimer();
+  },
+  'pause-upload': () => {
+    const job = state.uploadJob;
+    if (!job) return;
+    job.status = job.status === `متوقف` ? `جاري` : `متوقف`; render();
+  },
+  'cancel-upload': () => {
+    if (!state.uploadJob) return;
+    state.uploadJob.status=`ملغى`; state.uploadJob=null; render();
+    clearInterval(state.uploadTimer);
+  },
+  'approve-upload': () => {
+    if (!state.verified.has(`admin`) || state.uploadJob?.status !== `مكتمل`) return;
+    state.mappingResult = `تمت محاكاة الاعتماد. فحص بيانات الربط والتعارضات يحتاج الى الربط الفعلي.`;
+    state.uploadJob=null; render(); notify(`اكتملت محاكاة الاعتماد.`);
+  },
+  'resume-trial': () => {
+    if (!state.verified.has(`admin`) || state.intake || !state.trial || trialActive() || state.trialResumed) return;
+    state.trialResumed=true; state.trial.end=Date.now()+3600000; render();
+  },
+  audit: () => dialog(`ملخص سجل الكميات`,table([`الباتش`,`المشترى`,`المحجوز في عينة البيانات`],batches.map(item => [item.id,item.purchased,item.held]),false)),
+};
+
+document.addEventListener(`click`, event => {
+  const control = event.target.closest(`[data-action]`);
+  if (control && !control.disabled) actions[control.dataset.action]?.(control.dataset,control);
+  if (!event.target.closest(`#side-nav,.mobile-menu`)) {
+    $(`#side-nav`)?.classList.remove(`open`);
+    $(`.mobile-menu`)?.setAttribute(`aria-expanded`,`false`);
+  }
+  if (!event.target.closest(`#pharmacy-search,#pharmacy-options`)) hidePharmacies();
+});
+
+document.addEventListener(`focusin`, event => {
+  if (event.target.id === `pharmacy-search`) showPharmacies(event.target.value === pharmacy(state.draft.pharmacy)?.name ? `` : event.target.value);
+});
+
+document.addEventListener(`keydown`, event => {
+  const input = event.target;
+  if (input.id === `pharmacy-search`) {
+    if (event.key === `Escape`) { hidePharmacies(); return; }
+    const list = $(`#pharmacy-options`);
+    if ([`ArrowDown`,`ArrowUp`].includes(event.key)) {
+      event.preventDefault();
+      if (list.hidden) showPharmacies();
+      const items = [...list.querySelectorAll(`button`)];
+      if (!items.length) return;
+      const current = items.findIndex(item => item.id === input.getAttribute(`aria-activedescendant`));
+      const index = event.key === `ArrowDown` ? Math.min(current+1,items.length-1) : (current < 0 ? items.length-1 : Math.max(current-1,0));
+      items.forEach((item,i) => { item.setAttribute(`aria-selected`,String(index === i)); item.style.background = index === i ? `#edf3f1` : ``; });
+      input.setAttribute(`aria-activedescendant`,items[index].id);
+      items[index].scrollIntoView({block:`nearest`});
+    }
+    if (event.key === `Enter` && !list.hidden) {
+      event.preventDefault();
+      const id = input.getAttribute(`aria-activedescendant`);
+      const match = id ? document.getElementById(id) : list.querySelector(`button:only-child`);
+      match?.click();
+    }
+  }
+});
+
+document.addEventListener(`input`, event => {
+  const input = event.target;
+  const name = input.dataset.field;
+  const index = Number(input.dataset.index);
+  if (input.id === `pharmacy-search`) { showPharmacies(input.value); return; }
+  if (input.id === `draft-note`) {
+    state.draft.note=input.value;
+    $(`#note-count`).textContent=`${input.value.length} / 500`;
+    return;
+  }
+  if (input.id === `queue-search` || input.id === `accounts-search`) {
+    state.filter=input.value;
+    if (input.id === `queue-search`) $(`#queue-table`).innerHTML=queueTable();
+    else $(`#account-table`).innerHTML=accountTable();
+    return;
+  }
+  if (input.id === `decision-reason`) {
+    $(`#reason-count`).textContent=`${input.value.length} / 500`;
+    $(`#confirm-decision`).disabled=!input.value.trim() || input.value.length > 500;
+    return;
+  }
+  if (name === `quantity` || name === `edit-quantity`) {
+    const editing = name === `edit-quantity`;
+    const data = editing ? openRequest : state.draft;
+    const order = editing ? data.order : data;
+    const line = data.lines[index];
+    line.quantity=Number(input.value);
+    const remaining=availability(order.pharmacy,line.batch,editing ? order.id : null);
+    $(`#${editing ? `edit-` : ``}balance-${index}`).innerHTML=balanceLine(line,remaining);
+    input.setAttribute(`aria-invalid`,String(Boolean(quantityMessage(line,remaining))));
+    input.classList.toggle(`shake`,line.quantity>remaining);
+    if (editing) $(`#resubmit`).disabled=!editValid() || !state.verified.has(`rep`);
+    else $(`#submit-draft`).disabled=!canSubmit();
+    return;
+  }
+  if (name === `paid` || name === `free`) {
+    const line = openRequest.order.lines[index];
+    const value = input.value === `` ? NaN : Number(input.value);
+    const paid = name === `paid` ? value : line.quantity-value;
+    openRequest.splits[index]=paid;
+    const other = $(`[data-field="${name === `paid` ? `free` : `paid`}"][data-index="${index}"]`,drawer);
+    other.value=Number.isFinite(paid) ? (name === `paid` ? line.quantity-paid : paid) : ``;
+    const valid = validPricing();
+    $(`#tier-${index}`).innerHTML=valid ? priceTiers(line,paid) : `<p class="error-text">راجع الحد المتبقي للمدفوع والمجاني.</p>`;
+    if (valid) openRequest.order.lines.forEach((entry,i) => { $(`#tier-${i}`).innerHTML=priceTiers(entry,openRequest.splits[i]); });
+    $(`#invoice-total`).textContent=valid ? money(totalPricing()) : `—`;
+    $(`#finance-approve`).disabled=!valid || !state.verified.has(`finance`);
+  }
+});
+
+document.addEventListener(`change`, event => {
+  const input = event.target;
+  if (input.name === `return-type`) state.draft.type=input.value;
+  if (input.dataset.field === `batch`) {
+    const index=Number(input.dataset.index);
+    state.draft.lines[index].batch=input.value;
+    refreshBuilder();
+    $(`[data-field="batch"][data-index="${index}"]`).focus();
+  }
+  if (input.id === `upload-file`) selectFile(input.files[0]);
+  if (input.id === `intake` && state.verified.has(`admin`)) {
+    state.intake=input.checked;
+    if (state.intake) { state.trial=null; state.trialResumed=false; }
+    render();
+    $(`#intake`).focus();
+    notify(state.intake ? `تم فتح استقبال الفريق في المعاينة.` : `تم اغلاق استقبال الفريق في المعاينة.`);
+  }
+});
+
+document.addEventListener(`submit`, event => {
+  event.preventDefault();
+  const form = event.target;
+  const data = new FormData(form);
+  if (form.id === `login-form`) setRole(data.get(`role`));
+  if (form.id === `reason-form`) commitDecision(Number(form.dataset.target),$(`#decision-reason`).value);
+  if (form.id === `scope-form` && state.verified.has(`admin`)) {
+    state.accountScopes[form.dataset.role] = data.get(`scope`);
+    modal.close(); render(); notify(`تم حفظ نطاق الحساب في المعاينة.`);
+  }
+  if (form.id === `trial-form` && state.verified.has(`admin`) && !state.intake && !state.trial) {
+    const code=data.get(`pharmacy`), id=data.get(`batch`);
+    if (!batchCodes[code]?.includes(id) || !batch(id)?.approved) { notify(`اختر باتشا معتمدا ضمن رصيد الصيدلية.`); return; }
+    state.trial={pharmacy:code,batch:id,end:Date.now()+3600000}; render();
+  }
+});
+
+for (const name of [`dragover`,`drop`]) document.addEventListener(name,event => {
+  if (!event.target.closest(`#drop-zone`)) return;
+  event.preventDefault();
+  if (name === `drop`) selectFile(event.dataTransfer.files[0]);
+});
+
+for (const element of [drawer,modal]) element.addEventListener(`click`,event => {
+  if (event.target !== element) return;
+  const rect = element.getBoundingClientRect();
+  if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) element.close();
+});
+
+render();
+
+</script>
+</body>
+</html>
