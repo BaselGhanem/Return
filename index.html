@@ -55,6 +55,9 @@ dialog{border:0;color:var(--ink);box-shadow:0 24px 48px #0b3b3250}dialog::backdr
 .batch-summary .kpi{min-height:78px;padding:9px}.batch-summary .kpi .tile{width:32px;height:32px}.batch-summary .kpi .num{font-size:19px}
 .batch-meter-summary{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--pine)}.batch-meter-summary bdi{font:800 18px Cairo,Tahoma,sans-serif}
 .login-mode-switch{margin-top:14px;padding-top:13px;border-top:1px solid #e9f0ec}.login-mode-switch .btn{width:100%}.login-form .field+.field{margin-top:3px}.login-error{margin:4px 0;background:#fff4eb}
+.return-home .actions .card-heading{flex:1;min-width:215px}.return-autocomplete .search-options{z-index:9}.return-autocomplete .option[aria-selected=true]{background:var(--sage);box-shadow:inset 0 0 0 1px #639585}
+.return-line-fields{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(125px,1fr) minmax(78px,.4fr);gap:9px}.return-line-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.return-available{display:inline-block;background:#e8f4ee;color:var(--teal);padding:2px 7px;border-radius:6px;font-weight:700;font-size:11px}
+@media(max-width:610px){.return-line-fields{grid-template-columns:minmax(0,1fr) minmax(74px,.55fr)}.return-line-fields>.field:first-child{grid-column:1/-1}}
 
 </style>
 </head>
@@ -446,7 +449,7 @@ document.addEventListener(`input`, event => {
   }
 });
 
-const loginMenu = { mode: `account`, open: false, query: ``, active: -1, selection: null, pending: false };
+const loginMenu = { mode: `preview`, open: false, query: ``, active: -1, selection: null, pending: false };
 
 function loginAccounts() {
   const representatives = Array.from(salesScope.index).sort(([a], [b]) => scopeOrder.compare(a, b))
@@ -454,10 +457,12 @@ function loginAccounts() {
       name, role: `rep`, real: true,
       note: data.supervisors.size === 1 ? Array.from(data.supervisors)[0] : `مندوب المبيعات`,
     }));
-  const otherRoles = Object.entries(roles).map(([role, info]) => ({
-    name: info.label, role, real: false, note: `حساب معاينة`,
+  const names = Array.from(new Set(Array.from(salesScope.index.values()).flatMap(item=>Array.from(item.supervisors)))).sort(scopeOrder.compare);
+  const supervisors = names.map(name=>({name,role:`supervisor`,real:true,note:`المشرف`}));
+  const otherRoles = Object.entries(roles).filter(([role]) => ![`rep`,`supervisor`].includes(role)).map(([role, info]) => ({
+    name: info.label, role, real: false, note: `حساب مؤقت`,
   }));
-  return [...representatives, ...otherRoles];
+  return [...representatives, ...supervisors, ...otherRoles];
 }
 
 function filteredAccounts() {
@@ -492,7 +497,7 @@ function login() {
     </section>
     <section class="login-side login-entry">
       <div class="login-panel"><div class="login-panel-mark">${icon(`ShieldCheck`)}</div>
-        <header><h2>${preview ? `معاينة الواجهات` : `تسجيل الدخول`}</h2><p>${preview ? `اختر الحساب الذي تريد معاينته.` : `ادخل بيانات حسابك لفتح مساحة العمل.`}</p></header>
+        <header><h2>تسجيل الدخول</h2><p>${preview ? `اختر اسمك او دورك لفتح مساحة العمل.` : `ادخل بيانات حسابك لفتح مساحة العمل.`}</p></header>
         ${preview ? `<form id="login-form" class="login-form">
           <label class="field-label" id="login-account-label">الحساب</label>
           <div class="login-picker">
@@ -507,10 +512,10 @@ function login() {
               <small id="login-source-state" class="login-source-state" role="status">${loginSourceStatus()}</small>
             </div>
           </div>
-          <button type="submit" id="login-submit" class="btn primary login-submit" ${selected && !loginMenu.pending ? `` : `disabled`}><span>دخول المعاينة</span>${icon(`ArrowLeft`)}</button>
+          <button type="submit" id="login-submit" class="btn primary login-submit" ${selected && !loginMenu.pending ? `` : `disabled`}><span>دخول</span>${icon(`ArrowLeft`)}</button>
         </form>` : firebaseLoginForm()}
-        <p class="login-footnote">${icon(preview ? `PanelsTopLeft` : `LockKeyhole`)}${preview ? `المعاينة لا تحتاج كلمة مرور.` : `مساحة العمل تفتح حسب صلاحية حسابك.`}</p>
-        <div class="login-mode-switch">${button(preview ? `الرجوع لتسجيل الدخول` : `معاينة الواجهات`, `login-mode`, `secondary`, preview ? `LogIn` : `PanelsTopLeft`, `data-mode="${preview ? `account` : `preview`}" ${firebaseSession.pending ? `disabled` : ``}`)}</div>
+        <p class="login-footnote">${icon(preview ? `PanelsTopLeft` : `LockKeyhole`)}${preview ? `الدخول مبدئيا بدون كلمة مرور.` : `مساحة العمل تفتح حسب صلاحية حسابك.`}</p>
+        ${useFirebaseAccounts ? `<div class="login-mode-switch">${button(preview ? `الرجوع لتسجيل الدخول` : `معاينة الواجهات`, `login-mode`, `secondary`, preview ? `LogIn` : `PanelsTopLeft`, `data-mode="${preview ? `account` : `preview`}" ${firebaseSession.pending ? `disabled` : ``}`)}</div>` : ``}
       </div>
     </section>
   </main>`;
@@ -595,7 +600,7 @@ function chooseLoginAccount(index) {
   $(`#login-submit`)?.focus();
 }
 
-function showLogin(mode = `account`) {
+function showLogin(mode = `preview`) {
   if (firebaseSession.profile) return signOutFirebase();
   Object.assign(loginMenu, { mode, open: false, query: ``, active: -1, pending: false });
   state.screen = `login`;
@@ -616,9 +621,11 @@ async function beginLogin() {
   loginMenu.pending = false;
   app.removeAttribute(`aria-busy`);
   if (account.role === `rep`) {
-    sourceMode.current = account.real ? `sales` : `demo`;
-    selectSalesRepresentative(account.real ? account.name : null);
+    if (returnRep() !== account.name) resetWorkflowDraft();
+    sourceMode.current = `sales`;
+    selectSalesRepresentative(account.name);
   }
+  approvalAccount.supervisor = account.role === `supervisor` ? account.name : null;
   setRole(account.role);
   $(`#main-content`)?.setAttribute(`tabindex`, `-1`);
   $(`#main-content`)?.focus({preventScroll:true});
@@ -662,6 +669,7 @@ document.addEventListener(`click`, event => {
   if (loginMenu.open && !event.target.closest(`.login-picker`)) toggleLoginMenu(false);
 });
 
+const useFirebaseAccounts = false;
 const firebaseConfig = {
   apiKey: `AIzaSyCX-VfMPKDh1CgPOEsaAhqiFZ45VCnuYZs`,
   authDomain: `returns-e8fce.firebaseapp.com`,
@@ -831,6 +839,457 @@ async function signOutFirebase() {
   }
 }
 
+const workflowStorageKey = `dar-al-dawa-return-workflow-v1`;
+const workflowDraft = { pharmacy: ``, type: `بضاعة جيدة`, note: ``, lines: [], sending: false, receipt: null };
+const approvalAccount = { supervisor: null };
+
+function readWorkflowOrders() {
+  try {
+    const contents = JSON.parse(window.localStorage?.getItem(workflowStorageKey) || `[]`);
+    return Array.isArray(contents) ? contents.filter(order => order?.workflow === true) : [];
+  } catch (error) {
+    if (error instanceof SyntaxError) return [];
+    throw error;
+  }
+}
+
+function syncWorkflowOrders(orders = readWorkflowOrders()) {
+  state.requests = [...state.requests.filter(order => !order.workflow), ...orders];
+}
+
+function changeWorkflowLedger(change) {
+  const run = () => {
+    const orders = readWorkflowOrders();
+    const result = change(orders);
+    if (!window.localStorage) throw new Error(`التخزين المحلي غير متاح.`);
+    window.localStorage.setItem(workflowStorageKey, JSON.stringify(orders));
+    syncWorkflowOrders(orders);
+    return result;
+  };
+  return window.navigator?.locks ? window.navigator.locks.request(workflowStorageKey, run) : Promise.resolve().then(run);
+}
+
+function resetWorkflowDraft() {
+  Object.assign(workflowDraft, { pharmacy: ``, type: `بضاعة جيدة`, note: ``, lines: [], sending: false, receipt: null });
+}
+
+function workflowSearch(value, query) {
+  const normalize = text => scopeSearchKey(text).replace(/[أإآٱ]/gu, `ا`).replace(/ـ/gu, ``);
+  const source = normalize(value);
+  return normalize(query).split(/\s+/u).filter(Boolean).every(fragment => source.includes(fragment));
+}
+
+const returnRep = () => salesScope.entry;
+const repLocations = () => salesScope.index.get(returnRep())?.locations ?? new Map();
+const returnRecordKey = (product, batch) => JSON.stringify([product, batch]);
+const recordsForReturn = (rep, code) => salesScope.index.get(rep)?.sales?.get(code) ?? new Map();
+const workflowSupervisor = rep => {
+  const supervisors = salesScope.index.get(rep)?.supervisors;
+  return supervisors?.size === 1 ? Array.from(supervisors)[0] : null;
+};
+
+function reservedQuantity(orders, pharmacyCode, key, except = null) {
+  return orders.reduce((total, order) => {
+    if (!order.workflow || order.id === except || order.pharmacy !== pharmacyCode || order.status === 7) return total;
+    return total + order.lines.filter(line => returnRecordKey(line.product, line.batch) === key).reduce((sum,line) => sum + line.quantity, 0);
+  }, 0);
+}
+
+function availableForReturn(record, code, orders, except = null) {
+  return Math.max(0, Math.floor(salesBatchBalance(record) - reservedQuantity(orders, code, returnRecordKey(record.product, record.batch), except)));
+}
+
+function workflowError(line, rep, code, orders, except = null) {
+  if (!line.product || !line.batch) return `اختر الصنف والباتش.`;
+  const item = recordsForReturn(rep, code).get(returnRecordKey(line.product,line.batch));
+  if (!item) return `هذا الباتش غير مسجل لهذه الصيدلية.`;
+  const limit = availableForReturn(item,code,orders,except);
+  if (!Number.isSafeInteger(line.quantity) || line.quantity < 1) return `ادخل كمية صحيحة اكبر من صفر.`;
+  if (line.quantity > limit) return `الكمية المطلوبة تتجاوز الرصيد المتاح (${limit}).`;
+  return ``;
+}
+
+function workflowDraftError(orders = state.requests) {
+  if (!returnRep() || !repLocations().has(workflowDraft.pharmacy)) return `اختر الصيدلية من نتائج البحث.`;
+  if (!state.intake) return `استقبال طلبات المرتجعات مغلق.`;
+  if (!workflowDraft.lines.length) return `اضف صنفا واحدا على الاقل.`;
+  if (workflowDraft.note.length > 500) return `الملاحظة تتجاوز 500 حرف.`;
+  const duplicateKeys = new Set(workflowDraft.lines.map(line => returnRecordKey(line.product,line.batch)));
+  if (duplicateKeys.size !== workflowDraft.lines.length) return `يمكن اضافة الصنف مرة لكل باتش في الطلب.`;
+  return workflowDraft.lines.map(line => workflowError(line,returnRep(),workflowDraft.pharmacy,orders)).find(Boolean) || ``;
+}
+
+function workflowTicket(order) {
+  return order.workflow ? order.pharmacyName : pharmacy(order.pharmacy)?.name || order.pharmacy;
+}
+
+function currentApproval(order) {
+  switch (order.status) {
+    case 0: case 4: return `رئيس قسم الطلبيات`;
+    case 1: return order.supervisor || `المشرف`;
+    case 2: return `مدير السوق`;
+    case 3: return `المالية`;
+    case 5: return order.rep;
+    default: return `—`;
+  }
+}
+
+function myWorkflowOrders() {
+  return state.requests.filter(order => order.workflow && order.rep === returnRep()).sort((a,b) => b.id-a.id);
+}
+
+function renderMyReturns() {
+  const orders = myWorkflowOrders();
+  return `${hero(`مرتجعاتي`, `تابع حالة طلباتك واعرف عند مين واقفة كل معاملة.`, `ClipboardList`)}
+    <section class="card"><header class="card-header">${sectionTitle(`الطلبات المقدمة`, ``, `ClipboardList`)}${button(`ادخال مرتجع`,`navigate`,`primary`,`Plus`,`data-page="builder"`)}</header>
+    <div class="card-body">${orders.length ? table([`رقم الطلب`,`الصيدلية`,`تاريخ الارسال`,`الحالة`,`عند مين`,`التفاصيل`], orders.map(order => [
+      `<bdi>${requestLabel(order.id)}</bdi>`, escapeHtml(workflowTicket(order)), escapeHtml(order.date), statusBadge(order.status), escapeHtml(currentApproval(order)),
+      button(order.status === 5 ? `تعديل الكميات` : `عرض المسار`,`open-request`,`secondary`,`ArrowUpLeft`,`data-id="${order.id}"`),
+    ])) : `<p class="empty">لسه ما قدمت اي مرتجع.</p>`}</div></section>`;
+}
+
+function workflowHome() {
+  return `${hero(`مساحة المندوب`, `ادخل مرتجعا جديدا او تابع طلباتك السابقة.`, `ClipboardPen`)}
+    <section class="card return-home"><div class="card-body"><div class="actions spread">
+      ${sectionTitle(`ادخال مرتجع`, `اختر الصيدلية ثم اضف الاصناف والباتشات والكميات.`, `PackageCheck`)}
+      ${button(`ادخال مرتجع`,`navigate`,`primary`,`Plus`,`data-page="builder"`)}
+    </div></div></section>
+    <section class="card return-home"><div class="card-body"><div class="actions spread">
+      ${sectionTitle(`مرتجعاتي`, `شوف وين وصل كل طلب بدائرة الموافقات.`, `ClipboardList`)}
+      ${button(`عرض مرتجعاتي`,`navigate`,`secondary`,`ArrowUpLeft`,`data-page="my-returns"`)}
+    </div></div></section>`;
+}
+
+function returnCandidates(kind, query) {
+  if (!query.trim()) return [];
+  if (kind === `pharmacy`) return Array.from(repLocations())
+    .filter(([code,name]) => workflowSearch(`${name} ${code}`,query))
+    .slice(0,20).map(([value,label]) => ({value,label,detail:value}));
+  const products = new Set(Array.from(recordsForReturn(returnRep(),workflowDraft.pharmacy).values(), item => item.product));
+  return Array.from(products).filter(name => workflowSearch(name,query)).sort(scopeOrder.compare).slice(0,20)
+    .map(value => ({value,label:value,detail:``}));
+}
+
+function returnSearchInput(kind, index, value, placeholder) {
+  const id = `return-search-${kind}-${index}`;
+  const label = kind === `pharmacy` ? `اسم الصيدلية` : `الصنف`;
+  return `<div class="return-autocomplete input-wrap">${icon(`Search`)}
+    <input type="search" id="${id}" data-return-search="${kind}" data-index="${index}" role="combobox" aria-label="${label}" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-options" autocomplete="off" placeholder="${placeholder}" value="${escapeHtml(value)}">
+    <div class="search-options" id="${id}-options" role="listbox" aria-label="اقتراحات ${label}" hidden></div>
+  </div>`;
+}
+
+function renderReturnCandidates(input) {
+  const matches = returnCandidates(input.dataset.returnSearch,input.value);
+  const menu = document.getElementById(`${input.id}-options`);
+  if (!menu) return;
+  menu.hidden = !input.value.trim();
+  input.setAttribute(`aria-expanded`,String(!menu.hidden));
+  input.removeAttribute(`aria-activedescendant`);
+  menu.innerHTML = matches.map((item, index) => `<button type="button" role="option" aria-selected="false" tabindex="-1" id="${input.id}-match-${index}" class="option" data-return-pick="${input.dataset.returnSearch}" data-index="${input.dataset.index}" data-value="${escapeHtml(item.value)}">
+    <strong>${escapeHtml(item.label)}</strong>${item.detail ? `<small><bdi>${escapeHtml(item.detail)}</bdi></small>` : ``}</button>`).join(``)
+    || `<p class="empty">لا توجد نتائج مطابقة.</p>`;
+}
+
+function hideReturnCandidates(input) {
+  const menu = document.getElementById(`${input.id}-options`);
+  if (!menu) return;
+  menu.hidden = true;
+  input.setAttribute(`aria-expanded`,`false`);
+  input.removeAttribute(`aria-activedescendant`);
+}
+
+function returnLineStatus(line, index) {
+  const item = recordsForReturn(returnRep(),workflowDraft.pharmacy).get(returnRecordKey(line.product,line.batch));
+  if (!item) return ``;
+  const available = availableForReturn(item,workflowDraft.pharmacy,state.requests);
+  const error = workflowError(line,returnRep(),workflowDraft.pharmacy,state.requests);
+  return `<span class="return-available">المتاح ${salesQuantity.format(available)}</span>${error ? `<span class="error-text">${error}</span>` : ``}`;
+}
+
+function renderReturnLine(line, index) {
+  const code = workflowDraft.pharmacy;
+  const records = Array.from(recordsForReturn(returnRep(),code).values());
+  const options = records.filter(item => item.product === line.product).sort((a,b)=>scopeOrder.compare(a.batch,b.batch));
+  const known = recordsForReturn(returnRep(),code).get(returnRecordKey(line.product,line.batch));
+  const max = known ? availableForReturn(known,code,state.requests) : 0;
+  return `<div class="line-item return-line"><div class="actions spread"><h3>الصنف ${index + 1}</h3>${iconButton(`حذف السطر ${index+1}`,`return-remove-line`,`Trash2`,`data-index="${index}"`)}</div>
+    <div class="return-line-fields">
+    <div class="field"><span>الصنف</span>${returnSearchInput(`product`,index,line.product,`اكتب جزءا من اسم الصنف`)}</div>
+    ${field(`الباتش`,`<select data-return-batch data-index="${index}" ${line.product ? `` : `disabled`}><option value="">اختر الباتش</option>${options.map(item => {
+      const count = availableForReturn(item,code,state.requests);
+      const duplicate = workflowDraft.lines.some((other, i) => i !== index && other.product === item.product && other.batch === item.batch);
+      return `<option value="${escapeHtml(item.batch)}" ${item.batch === line.batch ? `selected` : ``} ${duplicate || (count === 0 && item.batch !== line.batch) ? `disabled` : ``}>${escapeHtml(item.batch)} · المتاح ${count}</option>`;
+    }).join(``)}</select>`)}
+    ${field(`الكمية`,`<input type="number" inputmode="numeric" min="1" max="${max}" step="1" data-return-quantity data-index="${index}" value="${line.quantity || ``}" aria-describedby="return-line-status-${index}" ${known ? `` : `disabled`}>`)}
+    </div><div class="return-line-status" id="return-line-status-${index}" role="status">${returnLineStatus(line,index)}</div></div>`;
+}
+
+function renderWorkflowBuilder() {
+  const locations = repLocations();
+  const pharmacyName = locations.get(workflowDraft.pharmacy);
+  if (salesScope.status !== `ready`) return `${hero(`ادخال مرتجع`,`جاري تجهيز بيانات المبيعات.`,`PackageCheck`)}
+    <section class="card"><div class="card-body">${salesScope.status === `error` ? `<p role="alert">${escapeHtml(salesScope.error)}</p>${button(`اعادة المحاولة`,`reload-sales-scope`) }` : `<p role="status">جاري تحميل الصيدليات والاصناف...</p>`}</div></section>`;
+  return `${hero(`ادخال مرتجع`,`اختر الصيدلية، واضف الاصناف اللي بدك ترجعها.`,`PackageCheck`)}
+    <section class="card"><header class="card-header">${sectionTitle(`طلب مرتجع جديد`, ``, `ClipboardPen`)}</header>
+    <div id="return-builder" class="card-body stack">
+      ${workflowDraft.receipt ? `<div class="notice" role="status"><span>${icon(`Check`)} تم ارسال الطلب ${requestLabel(workflowDraft.receipt)} لرئيس قسم الطلبيات.</span>${button(`عرض مرتجعاتي`,`navigate`,`secondary`,`ArrowUpLeft`,`data-page="my-returns"`)}</div>` : ``}
+      <div class="builder-section">${step(1,`الصيدلية`)}${returnSearchInput(`pharmacy`,0,pharmacyName ?? ``,`اكتب جزءا من اسم الصيدلية او كودها`)}
+        ${pharmacyName ? `<div class="pharmacy-meta"><span>كود الصيدلية <bdi>${escapeHtml(workflowDraft.pharmacy)}</bdi></span></div>` : ``}
+      </div>
+      ${pharmacyName ? `<div class="builder-section"><div class="actions spread">${step(2,`الاصناف`)}${button(`اضافة صنف`,`return-add-line`,`secondary`,`Plus`)}</div>
+        ${workflowDraft.lines.map(renderReturnLine).join(``)}
+        <div class="actions">${button(`اضافة صنف او باتش اخر`,`return-add-line`,`secondary`,`Plus`)}</div></div>
+      <div class="builder-section stack">
+        <div class="two-fields">${field(`نوع المرتجع`,`<select id="return-type-choice">${[`بضاعة جيدة`,`منتهية الصلاحية`].map(type=>`<option ${type===workflowDraft.type?`selected`:``}>${type}</option>`).join(``)}</select>`)}
+        ${field(`ملاحظة (اختياري)`,`<input id="return-note" maxlength="500" value="${escapeHtml(workflowDraft.note)}">`)}</div>
+        <div class="actions spread"><small>رصيد المعاينة يخصم طلبات هذا المتصفح.</small>
+          ${button(`ارسال للموافقات`,`return-submit`,`primary`,`Send`,`id="return-submit" ${workflowDraftError() || workflowDraft.sending ? `disabled` : ``}`)}</div>
+      </div>` : ``}
+    </div></section>`;
+}
+
+function updateReturnValidation() {
+  const submit = $(`#return-submit`);
+  if (submit) submit.disabled = Boolean(workflowDraft.sending || pendingReturnSearch() || workflowDraftError());
+}
+
+function pickWorkflowOption(control) {
+  if (control.dataset.returnPick === `pharmacy`) {
+    if (!repLocations().has(control.dataset.value)) return;
+    if (workflowDraft.pharmacy !== control.dataset.value) {
+      workflowDraft.pharmacy = control.dataset.value;
+      workflowDraft.lines = [{product:``,batch:``,quantity:1}];
+      workflowDraft.receipt = null;
+    }
+    render();
+    $(`#return-search-product-0`)?.focus();
+    return;
+  }
+  const index = Number(control.dataset.index);
+  const line = workflowDraft.lines[index];
+  const product = control.dataset.value;
+  if (!line || !Array.from(recordsForReturn(returnRep(),workflowDraft.pharmacy).values()).some(item=>item.product===product)) return;
+  if (line.product !== product) Object.assign(line,{product,batch:``,quantity:1});
+  render();
+  $(`[data-return-batch][data-index="${index}"]`)?.focus();
+}
+
+async function submitWorkflowReturn() {
+  if (workflowDraft.sending || pendingReturnSearch() || workflowDraftError()) return;
+  workflowDraft.sending = true;
+  updateReturnValidation();
+  try {
+    const order = await changeWorkflowLedger(orders => {
+      const error = workflowDraftError(orders);
+      if (error) throw new Error(error);
+      const record = {
+        workflow: true, id: Math.max(Date.now(), ...orders.map(order=>order.id+1)), status: 0,
+        pharmacy: workflowDraft.pharmacy, pharmacyName: repLocations().get(workflowDraft.pharmacy),
+        rep: returnRep(), supervisor: workflowSupervisor(returnRep()),
+        type: workflowDraft.type, note: workflowDraft.note.trim(), reason: ``,
+        date: new Intl.DateTimeFormat(`en-GB`,{timeZone:`Asia/Amman`}).format(new Date()).replaceAll(`/`,`-`),
+        lines: workflowDraft.lines.map(line => ({ ...line })),
+      };
+      orders.push(record);
+      return record;
+    });
+    resetWorkflowDraft();
+    workflowDraft.receipt = order.id;
+    render();
+  } catch (error) {
+    notify(error.message || `تعذر ارسال المرتجع في المعاينة.`);
+  } finally {
+    workflowDraft.sending = false;
+    updateReturnValidation();
+  }
+}
+
+function pendingReturnSearch() {
+  return Array.from(document.querySelectorAll?.(`[data-return-search]`) ?? []).some(input => {
+    const expected = input.dataset.returnSearch === `pharmacy`
+      ? repLocations().get(workflowDraft.pharmacy) ?? ``
+      : workflowDraft.lines[Number(input.dataset.index)]?.product ?? ``;
+    return clean(input.value) !== expected;
+  });
+}
+
+function canReadWorkflow(order) {
+  if (state.role === `rep`) return order.rep === returnRep();
+  if (state.role === `supervisor`) return Boolean(approvalAccount.supervisor && order.supervisor === approvalAccount.supervisor && [1,2,3,6].includes(order.status));
+  if (state.role === `head`) return [0,4].includes(order.status);
+  if (state.role === `manager`) return order.status === 2;
+  if (state.role === `finance`) return [3,6].includes(order.status);
+  return false;
+}
+
+function workflowTargets(order) {
+  if (!canReadWorkflow(order)) return [];
+  if (state.role === `head`) return order.supervisor ? [1,5,7] : [5,7];
+  if (state.role === `supervisor` && order.status === 1) return [2,4];
+  if (state.role === `manager`) return [3,4];
+  if (state.role === `finance` && order.status === 3) return [6];
+  if (state.role === `rep` && order.status === 5) return [0];
+  return [];
+}
+
+function workflowEditError(order, lines, orders) {
+  if (salesScope.status !== `ready`) return `بيانات المبيعات غير جاهزة.`;
+  return lines.map(line=>workflowError(line,order.rep,order.pharmacy,orders,order.id)).find(Boolean) || ``;
+}
+
+async function commitWorkflowDecision(target, reason = ``) {
+  if (!openRequest?.order.workflow) return;
+  const snapshot = openRequest;
+  if (!workflowTargets(snapshot.order).includes(target)) return;
+  if ([4,5,7].includes(target) && (!reason.trim() || reason.length > 500)) return;
+  try {
+    await changeWorkflowLedger(orders => {
+      const order = orders.find(item=>item.id === snapshot.order.id);
+      if (!order || order.status !== snapshot.status || !workflowTargets(order).includes(target)) {
+        throw new Error(`تغيرت حالة الطلب. افتح الطلب مرة ثانية.`);
+      }
+      if (target === 0) {
+        const error = workflowEditError(order,snapshot.lines,orders);
+        if (error) throw new Error(error);
+        order.lines = snapshot.lines.map(line=>({...line}));
+      }
+      order.status = target;
+      order.reason = reason.trim();
+    });
+    modal.close();
+    drawer.close();
+    render();
+    notify(`تم تحديث حالة الطلب.`);
+  } catch (error) {
+    try { syncWorkflowOrders(); } catch { /* Keep the current view if the browser storage is unavailable. */ }
+    notify(error.message || `تعذر تحديث الطلب.`);
+  }
+}
+
+function renderWorkflowEdit(order, line, index) {
+  const item = recordsForReturn(order.rep,order.pharmacy).get(returnRecordKey(line.product,line.batch));
+  const available = item ? availableForReturn(item,order.pharmacy,state.requests,order.id) : 0;
+  return `<div class="sub-card"><h3>${escapeHtml(line.product)} · <bdi>${escapeHtml(line.batch)}</bdi></h3>
+    ${field(`تعديل الكمية · المتاح ${available}`,`<input type="number" min="1" max="${available}" step="1" inputmode="numeric" data-return-edit="${index}" value="${line.quantity}">`)}</div>`;
+}
+
+function workflowDecisionDock(order) {
+  const allowed = workflowTargets(order);
+  if (allowed.includes(0)) return `<div class="actions">${button(`اعادة الارسال`,`decision`,`primary`,`Send`,`id="workflow-resubmit" data-target="0" ${workflowEditError(order,openRequest.lines,state.requests) ? `disabled` : ``}`)}<small id="workflow-edit-error" role="status">${escapeHtml(workflowEditError(order,openRequest.lines,state.requests))}</small></div>`;
+  const labels = {
+    1: [`تحويل للمشرف`,`primary`,`ArrowLeft`], 2: [`اعتماد وتحويل لمدير السوق`,`primary`,`Check`],
+    3: [`اعتماد وتحويل للمالية`,`primary`,`Check`], 4: [`اعادة لرئيس الطلبيات`,`warning`,`RotateCcw`],
+    5: [`اعادة للمندوب`,`warning`,`RotateCcw`], 6: [`اعتماد الكميات`,`gold-btn`,`Check`],
+    7: [`رفض الطلب`,`danger`,`X`],
+  };
+  const assignment = state.role === `head` && !order.supervisor ? `<small>لا يوجد مشرف محدد لهذا المندوب في ملف الربط.</small>` : ``;
+  return allowed.length ? `<div class="actions">${allowed.map(target=>button(labels[target][0],`decision`,labels[target][1],labels[target][2],`data-target="${target}"`)).join(``)}${assignment}</div>` : `<small>عرض الطلب للقراءة.</small>`;
+}
+
+function openWorkflowOrder(order) {
+  if (!canReadWorkflow(order)) return;
+  const edit = state.role === `rep` && order.status === 5;
+  openRequest = {order,status:order.status,lines:order.lines.map(line=>({...line}))};
+  drawer.innerHTML = `<header class="dialog-header"><div><h2 id="drawer-title">طلب المرتجع <bdi>${requestLabel(order.id)}</bdi></h2><small>${escapeHtml(workflowTicket(order))}</small></div>${iconButton(`اغلاق التفاصيل`,`close-drawer`,`X`)}</header>
+    <div class="dialog-body"><div class="actions spread">${statusBadge(order.status)}<small>عند مين: ${escapeHtml(currentApproval(order))}</small></div>${progressTracker(order)}
+    <div class="two-fields"><div><small>المندوب</small><div>${escapeHtml(order.rep)}</div></div><div><small>المشرف</small><div>${escapeHtml(order.supervisor || `غير محدد`)}</div></div></div>
+    ${order.reason ? `<p class="reason">${escapeHtml(order.reason)}</p>` : ``}
+    ${order.note ? `<div class="sub-card"><strong>ملاحظة المندوب</strong><p>${escapeHtml(order.note)}</p></div>` : ``}
+    <h3>اصناف المرتجع</h3>${edit ? openRequest.lines.map((line,index)=>renderWorkflowEdit(order,line,index)).join(``)
+      : table([`الصنف`,`الباتش`,`الكمية`],order.lines.map(line=>[escapeHtml(line.product),`<bdi>${escapeHtml(line.batch)}</bdi>`,line.quantity]))}</div>
+    <footer class="decision">${workflowDecisionDock(order)}</footer>`;
+  drawer.showModal();
+}
+
+document.addEventListener(`input`, event => {
+  const input = event.target;
+  if (input.dataset.returnSearch) {
+    renderReturnCandidates(input);
+    updateReturnValidation();
+  }
+  if (input.hasAttribute?.(`data-return-quantity`)) {
+    const index = Number(input.dataset.index);
+    const line = workflowDraft.lines[index];
+    if (!line) return;
+    line.quantity = Number(input.value);
+    $(`#return-line-status-${index}`).innerHTML = returnLineStatus(line,index);
+    input.setAttribute(`aria-invalid`,String(Boolean(workflowError(line,returnRep(),workflowDraft.pharmacy,state.requests))));
+    updateReturnValidation();
+  }
+  if (input.hasAttribute?.(`data-return-edit`) && openRequest?.order.workflow) {
+    const index = Number(input.dataset.returnEdit);
+    openRequest.lines[index].quantity = Number(input.value);
+    const error = workflowEditError(openRequest.order,openRequest.lines,state.requests);
+    $(`#workflow-resubmit`).disabled = Boolean(error);
+    $(`#workflow-edit-error`).textContent = error;
+  }
+  if (input.id === `return-note`) workflowDraft.note = input.value;
+});
+
+document.addEventListener(`change`, event => {
+  const input = event.target;
+  if (input.id === `return-type-choice`) workflowDraft.type = input.value;
+  if (!input.hasAttribute?.(`data-return-batch`)) return;
+  const index = Number(input.dataset.index);
+  const line = workflowDraft.lines[index];
+  if (!line) return;
+  line.batch = input.value;
+  render();
+  $(`[data-return-quantity][data-index="${index}"]`)?.focus();
+});
+
+document.addEventListener(`focusin`, event => {
+  if (event.target.dataset?.returnSearch && event.target.value.trim()) renderReturnCandidates(event.target);
+});
+
+document.addEventListener(`click`, event => {
+  const option = event.target.closest?.(`[data-return-pick]`);
+  if (option) pickWorkflowOption(option);
+  if (!event.target.closest?.(`.return-autocomplete`)) {
+    for (const input of document.querySelectorAll?.(`[data-return-search]`) ?? []) hideReturnCandidates(input);
+  }
+});
+
+document.addEventListener(`keydown`, event => {
+  const input = event.target;
+  if (!input.dataset?.returnSearch) return;
+  const menu = document.getElementById(`${input.id}-options`);
+  if (!menu) return;
+  if (event.key === `Escape`) {
+    hideReturnCandidates(input);
+    input.value = input.dataset.returnSearch === `pharmacy` ? repLocations().get(workflowDraft.pharmacy) ?? ``
+      : workflowDraft.lines[Number(input.dataset.index)]?.product ?? ``;
+    updateReturnValidation();
+    return;
+  }
+  if (![`ArrowDown`,`ArrowUp`,`Enter`].includes(event.key)) return;
+  if (menu.hidden) renderReturnCandidates(input);
+  const options = Array.from(menu.querySelectorAll(`button`));
+  if (!options.length || menu.hidden) return;
+  event.preventDefault();
+  const current = options.findIndex(item=>item.id === input.getAttribute(`aria-activedescendant`));
+  if (event.key === `Enter`) {
+    if (current >= 0 || options.length === 1) options[Math.max(0,current)].click();
+    return;
+  }
+  const index = event.key === `ArrowDown` ? Math.min(current+1,options.length-1) : current < 0 ? options.length-1 : Math.max(0,current-1);
+  options.forEach((item,i)=>item.setAttribute(`aria-selected`,String(i===index)));
+  input.setAttribute(`aria-activedescendant`,options[index].id);
+  options[index].scrollIntoView({block:`nearest`});
+});
+
+if (typeof window.addEventListener === `function`) window.addEventListener(`storage`, event => {
+  if (event.key !== workflowStorageKey) return;
+  try {
+    syncWorkflowOrders();
+    if (state.screen === `app`) {
+      if (state.role === `rep` && state.page === `builder`) updateReturnValidation();
+      else render();
+    }
+  } catch { /* Do not interrupt an in-progress form if browser storage is unavailable. */ }
+});
+
 'use strict';
 
 const roles = {
@@ -838,13 +1297,13 @@ const roles = {
   head: { label: `رئيس قسم الطلبيات`, title: `مراجعة الطلبيات`, icon: `Inbox`, description: `راجع طلبات المرتجعات وحولها للمشرف أو اعدها للمندوب للتعديل.` },
   supervisor: { label: `المشرف`, title: `متابعة الفريق`, icon: `Users`, description: `راجع طلبات فريقك وتابع تقدمها في مراحل الاعتماد اللاحقة.` },
   manager: { label: `مدير السوق`, title: `طلبات السوق`, icon: `ChartNoAxesCombined`, description: `راجع السندات المعتمدة من المشرفين وحولها للمراجعة المالية.` },
-  finance: { label: `المالية`, title: `المالية والتصدير`, icon: `Calculator`, description: `راجع الكميات المدفوعة والمجانية والاسعار التاريخية قبل اعتماد التصدير.` },
+  finance: { label: `المالية`, title: `المالية والتصدير`, icon: `Calculator`, description: `راجع كميات طلبات المرتجعات المحولة للمالية.` },
   admin: { label: `مدير النظام`, title: `مركز الادارة`, icon: `Settings`, description: `ادر الحسابات وملفات المبيعات والربط واستقبال طلبات الفرق.` },
 };
 
 const statuses = [
   `بانتظار رئيس قسم الطلبيات`, `بانتظار المشرف`, `بانتظار مدير السوق`, `بانتظار المالية`,
-  `معاد لرئيس قسم الطلبيات`, `معاد للمندوب`, `جاهز للتصدير`, `مرفوض نهائيا`,
+  `معاد لرئيس قسم الطلبيات`, `معاد للمندوب`, `معتمد`, `مرفوض نهائيا`,
 ];
 const steps = [`المندوب`, `رئيس الطلبيات`, `المشرف`, `مدير السوق`, `المالية`];
 const pharmacies = [
@@ -897,7 +1356,7 @@ const batch = id => batches.find(item => item.id === id);
 const trialActive = () => Boolean(state.trial && Date.now() < state.trial.end);
 const selectedRole = () => roles[state.role];
 const requestLabel = id => `RT-${id}`;
-const currentAccount = () => firebaseSession.profile?.name ?? accountNames[Object.keys(roles).indexOf(state.role)];
+const currentAccount = () => firebaseSession.profile?.name ?? (state.role === `rep` ? returnRep() : state.role === `supervisor` ? approvalAccount.supervisor : null) ?? selectedRole().label;
 const money = amount => new Intl.NumberFormat(`en-JO`, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
 const tile = (symbol, color = ``) => `<span class="tile ${color}">${icon(symbol)}</span>`;
 const brand = () => `<div class="brand"><span class="brand-mark">${icon(`Cross`)}</span><div><span class="brand-name">دار الدواء</span><small class="brand-sub" lang="en">DAR AL DAWA</small></div></div>`;
@@ -907,7 +1366,7 @@ const kpi = (label, value, symbol, color) => `<div class="kpi">${tile(symbol, co
 const field = (label, control) => `<label class="field"><span>${label}</span>${control}</label>`;
 const step = (number, label) => `<div class="step-label"><span class="step-number">${number}</span>${label}</div>`;
 const reception = () => badge(state.intake ? `الاستقبال مفتوح` : `الاستقبال مغلق`, state.intake ? `` : `neutral`);
-const rowsFor = status => state.requests.filter(order => order.status === status);
+const rowsFor = status => state.requests.filter(order => order.status === status && order.workflow);
 const repReturns = () => rowsFor(5).filter(order => order.rep === accountNames[0]);
 
 function notify(message) {
@@ -929,17 +1388,17 @@ function render() {
   const role = selectedRole();
   const profile = firebaseSession.profile;
   const links = profile ? nav(role.title, profile.role === `rep` ? `builder` : `workspace`, role.icon) : state.role === `rep`
-    ? nav(`انشاء طلب مرتجع`, `builder`, `ClipboardPen`) + nav(`طلبات معادة للتعديل`, `returned`, `RotateCcw`, repReturns().length)
+    ? nav(`ادخال مرتجع`, `builder`, `ClipboardPen`) + nav(`مرتجعاتي`, `my-returns`, `ClipboardList`)
     : nav(role.title, `workspace`, role.icon);
-  const title = state.role === `rep` && state.page === `returned` ? `الطلبات المعادة للتعديل` : role.title;
+  const title = state.role === `rep` && state.page === `my-returns` ? `مرتجعاتي` : role.title;
   app.innerHTML = `<div class="app-shell"><aside class="sidebar" id="side-nav">
     ${brand()}<div><div class="side-label">مساحة العمل</div><nav class="side-nav" aria-label="مساحة العمل">${links}</nav></div>
-    <div class="side-bottom">${profile ? `` : `<button class="side-action" data-action="roles">${icon(`PanelsTopLeft`)} واجهات المعاينة</button>`}
+    <div class="side-bottom">${profile ? `` : `<button class="side-action" data-action="roles">${icon(`PanelsTopLeft`)} تبديل الحساب</button>`}
     <div class="profile"><span class="avatar">${icon(`UserRound`)}</span><div><strong>${escapeHtml(currentAccount())}</strong><small>${profile ? role.label : state.verified.has(state.role) ? `تم تاكيد الهوية في المعاينة` : role.label}</small></div>${iconButton(profile ? `تسجيل الخروج` : `شاشة الدخول`, `login`, `LogOut`)}</div></div>
   </aside><div><header class="topbar"><div class="top-title"><button type="button" class="icon-btn mobile-menu" data-action="menu" aria-controls="side-nav" aria-expanded="false" aria-label="القائمة">${icon(`Menu`)}</button>${icon(`PanelsTopLeft`)}<h2>${title}</h2></div>
-    <div class="top-tools">${profile ? badge(`حساب موثق`) : `${reception()}${trialActive() ? badge(`تجربة محدودة`, `trial-badge`) : badge(`معاينة تفاعلية`, `trial-badge`)}<span class="divider"></span>${iconButton(`تبديل واجهة المعاينة`, `roles`, `Users`)}`}</div></header>
-    <main class="page" id="main-content">${profile || state.verified.has(state.role) || (state.role === `rep` && sourceMode.current === `sales`) ? `` : `<div class="notice"><span>${icon(`ShieldCheck`)} اكد هويتك لتجربة اجراءات هذا الدور.</span>${button(`تاكيد هويتي كـ ${role.label}`, `verify`, `secondary`)}</div>`}
-    ${profile ? authenticatedWorkspace(profile) : state.role === `rep` ? repPage() : state.role === `admin` ? adminPage() : queuePage()}
+    <div class="top-tools">${profile ? badge(`حساب موثق`) : `${reception()}${trialActive() ? badge(`تجربة محدودة`, `trial-badge`) : badge(`تشغيل مبدئي`, `trial-badge`)}<span class="divider"></span>${iconButton(`تبديل الحساب`, `roles`, `Users`)}`}</div></header>
+    <main class="page" id="main-content">
+    ${profile ? authenticatedWorkspace(profile) : state.role === `rep` ? (state.page === `builder` ? renderWorkflowBuilder() : state.page === `my-returns` ? renderMyReturns() : workflowHome()) : state.role === `admin` ? adminPage() : queuePage()}
     </main></div></div>`;
   updateAdminTimer();
 }
@@ -1054,11 +1513,11 @@ function hidePharmacies() {
 function queueTabs() {
   if (state.role === `head`) return [[`الطلبات الجديدة`, rowsFor(0)], [`الطلبات المعادة للمراجعة`, rowsFor(4)]];
   if (state.role === `supervisor`) {
-    const team = state.requests.filter(order => order.team === `عمان`);
+    const team = state.requests.filter(order => order.workflow && order.supervisor && order.supervisor === approvalAccount.supervisor);
     return [[`بانتظار قراري`, team.filter(order => order.status === 1)], [`تحت المتابعة`, team.filter(order => [2, 3, 6].includes(order.status))]];
   }
   if (state.role === `manager`) return [[`محولة من المشرفين`, rowsFor(2)]];
-  return [[`المراجعة المالية`, rowsFor(3)], [`المعتمدات للتصدير`, rowsFor(6)]];
+  return [[`المراجعة المالية`, rowsFor(3)], [`الطلبات المعتمدة`, rowsFor(6)]];
 }
 
 function tabs(labels) {
@@ -1071,9 +1530,9 @@ function table(headers, rows, mobile = true) {
 }
 
 function queueTable() {
-  const orders = queueTabs()[state.tab][1].filter(order => `${requestLabel(order.id)} ${pharmacy(order.pharmacy).name} ${order.rep}`.toLowerCase().includes(state.filter.toLowerCase().trim()));
+  const orders = queueTabs()[state.tab][1].filter(order => `${requestLabel(order.id)} ${workflowTicket(order)} ${order.rep}`.toLowerCase().includes(state.filter.toLowerCase().trim()));
   return table([`رقم السند`, `الصيدلية`, `المندوب`, `نوع المرتجع`, `الحالة`, `الاجراء`], orders.map(order => [
-    `<strong class="num" dir="ltr">${requestLabel(order.id)}</strong>`, escapeHtml(pharmacy(order.pharmacy).name),
+    `<strong class="num" dir="ltr">${requestLabel(order.id)}</strong>`, escapeHtml(workflowTicket(order)),
     escapeHtml(order.rep), escapeHtml(order.type), statusBadge(order.status),
     button(`فتح السند`, `open-request`, `secondary`, `ArrowUpLeft`, `data-id="${order.id}"`),
   ]));
@@ -1087,7 +1546,7 @@ function queuePage() {
     <div class="kpis">${kpi(groups[0][0], groups[0][1].length, `Inbox`, `gold`)}${kpi(groups[1]?.[0] ?? `الصيدليات ضمن المعاينة`, groups[1]?.[1].length ?? pharmacies.length, `ClipboardList`, `blue`)}${kpi(`استقبال طلبات الفريق`, state.intake ? `مفتوح` : `مغلق`, `CircleCheck`, ``)}</div>
     <section class="card"><header class="card-header">${sectionTitle(`قائمة السندات`, ``, `ClipboardList`)}</header>${tabs(groups.map(([label, orders]) => [label, orders.length]))}
     <div class="card-body"><div class="request-toolbar"><div class="input-wrap">${icon(`Search`)}<input type="search" id="queue-search" aria-label="بحث في السندات" placeholder="ابحث برقم السند او الصيدلية" value="${escapeHtml(state.filter)}"></div>
-    ${state.role === `finance` && state.tab === 1 ? `<div class="actions">${button(`تنزيل ملف Excel`, `export`, `gold-btn`, `Download`, group[1].length ? `` : `disabled`)}<small>التنزيل لا يثبت الفوترة.</small></div>` : ``}</div><div id="queue-table">${queueTable()}</div></div></section>`;
+</div><div id="queue-table">${queueTable()}</div></div></section>`;
 }
 
 function progressTracker(order) {
@@ -1158,6 +1617,7 @@ function decisionDock(order) {
 function openDrawer(id) {
   const order = state.requests.find(item => item.id === id);
   if (!order) return;
+  if (order.workflow) { openWorkflowOrder(order); return; }
   const edit = state.role === `rep` && order.status === 5;
   const finance = state.role === `finance` && order.status === 3;
   openRequest = {
@@ -1165,7 +1625,7 @@ function openDrawer(id) {
     lines: order.lines.map(line => ({ ...line })),
     splits: order.lines.map(line => Math.min(line.quantity, financialLimits(line).paid)),
   };
-  drawer.innerHTML = `<header class="dialog-header"><div><h2 id="drawer-title">سند المرتجع <bdi>${requestLabel(order.id)}</bdi></h2><small>${escapeHtml(pharmacy(order.pharmacy).name)}</small></div>${iconButton(`اغلاق التفاصيل`, `close-drawer`, `X`)}</header><div class="dialog-body">
+  drawer.innerHTML = `<header class="dialog-header"><div><h2 id="drawer-title">سند المرتجع <bdi>${requestLabel(order.id)}</bdi></h2><small>${escapeHtml(workflowTicket(order))}</small></div>${iconButton(`اغلاق التفاصيل`, `close-drawer`, `X`)}</header><div class="dialog-body">
     <div class="actions spread">${statusBadge(order.status)}<small><bdi>${order.date}</bdi></small></div>${progressTracker(order)}
     <div class="two-fields"><div><small>المندوب</small><div>${escapeHtml(order.rep)}</div></div><div><small>نوع المرتجع</small><div>${escapeHtml(order.type)}</div></div></div>
     ${order.reason ? `<div class="reason">${escapeHtml(order.reason)}</div>` : ``}${order.note ? `<div class="sub-card"><strong>ملاحظة المندوب</strong><p>${escapeHtml(order.note)}</p></div>` : ``}
@@ -1184,7 +1644,7 @@ function setRole(role) {
   if (!Object.hasOwn(roles, role) || (firebaseSession.profile && firebaseSession.profile.role !== role)) return;
   state.role = role;
   state.screen = `app`;
-  state.page = role === `rep` ? `builder` : `workspace`;
+  state.page = role === `rep` ? `home` : `workspace`;
   state.tab = 0;
   state.filter = ``;
   modal.close();
@@ -1194,6 +1654,7 @@ function setRole(role) {
 }
 
 function commitDecision(target, reason = ``) {
+  if (openRequest?.order.workflow) return commitWorkflowDecision(target,reason);
   if (!state.verified.has(state.role) || !openRequest) return;
   const { order, status } = openRequest;
   if (order.status !== status) {
@@ -1363,6 +1824,17 @@ function submitDraft() {
 }
 
 const actions = {
+  'return-add-line': () => {
+    if (!repLocations().has(workflowDraft.pharmacy)) return;
+    workflowDraft.lines.push({product:``,batch:``,quantity:1});
+    render();
+    $(`#return-search-product-${workflowDraft.lines.length-1}`)?.focus();
+  },
+  'return-remove-line': ({index}) => {
+    workflowDraft.lines.splice(Number(index),1);
+    render();
+  },
+  'return-submit': submitWorkflowReturn,
   'sales-batch-balance': ({key}) => showSalesBatchBalance(key),
   'show-demo-builder': () => selectScopeMode(`demo`),
   'show-sales-scope': () => selectScopeMode(`sales`),
@@ -1381,7 +1853,7 @@ const actions = {
   'login-mode': ({mode}) => selectLoginMode(mode),
   'login-toggle': () => toggleLoginMenu(!loginMenu.open),
   'login-account': ({index}) => chooseLoginAccount(Number(index)),
-  roles: () => dialog(`واجهات المعاينة`, `<div class="role-grid">${Object.entries(roles).map(([id,role]) => button(role.label,`role`,state.role === id ? `primary role-choice` : `secondary role-choice`,role.icon,`data-role="${id}"`)).join(``)}${button(`شاشة الدخول`,`login-dialog`,`secondary role-choice`,`LogIn`)}</div>`),
+  roles: () => showLogin(),
   role: ({role}) => setRole(role),
   'login-dialog': () => { modal.close(); showLogin(`preview`); },
   verify: () => { state.verified.add(state.role); render(); notify(`تم تاكيد هوية الدور في المعاينة.`); },
@@ -1590,8 +2062,14 @@ for (const element of [drawer,modal]) element.addEventListener(`click`,event => 
   if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) element.close();
 });
 
+if (typeof window.location !== `undefined`) {
+  try { syncWorkflowOrders(); } catch { /* A browser can block local storage. */ }
+}
 render();
-if (typeof window.location !== `undefined`) restoreFirebaseSession();
+if (typeof window.location !== `undefined`) {
+  if (useFirebaseAccounts) restoreFirebaseSession();
+  else loadSalesScope();
+}
 
 </script>
 </body>
