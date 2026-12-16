@@ -54,6 +54,7 @@ dialog{border:0;color:var(--ink);box-shadow:0 24px 48px #0b3b3250}dialog::backdr
 .batch-balance{color:var(--teal);font:800 14px/1.5 Cairo,Tahoma,sans-serif;background:#e9f4ee;border-radius:7px;padding:1px 7px}
 .batch-summary .kpi{min-height:78px;padding:9px}.batch-summary .kpi .tile{width:32px;height:32px}.batch-summary .kpi .num{font-size:19px}
 .batch-meter-summary{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--pine)}.batch-meter-summary bdi{font:800 18px Cairo,Tahoma,sans-serif}
+.login-mode-switch{margin-top:14px;padding-top:13px;border-top:1px solid #e9f0ec}.login-mode-switch .btn{width:100%}.login-form .field+.field{margin-top:3px}.login-error{margin:4px 0;background:#fff4eb}
 
 </style>
 </head>
@@ -385,23 +386,25 @@ function renderScopeOptions() {
 }
 
 function renderActualScope() {
+  const profile = firebaseSession.profile;
   const entry = salesScope.index.get(salesScope.entry);
   const count = entry?.locations.size ?? 0;
   const supervisor = entry?.supervisors.size === 1
     ? Array.from(entry.supervisors)[0]
     : entry?.supervisors.size > 1 ? `اكثر من مشرف في ملف الربط` : `غير موجود في ملف الربط`;
-  const picker = salesScope.status === `ready` ? `<label class="field"><span>المندوب في ملف المبيعات</span>
+  const picker = !profile && salesScope.status === `ready` ? `<label class="field"><span>المندوب في ملف المبيعات</span>
     <select id="scope-rep"><option value="">اختر اسم المندوب</option>${Array.from(salesScope.index.keys()).sort(scopeOrder.compare).map(rep =>
       `<option value="${escapeHtml(rep)}" ${rep === salesScope.entry ? `selected` : ``}>${escapeHtml(rep)}</option>`).join(``)}</select></label>` : ``;
   return `${hero(`نطاق صيدليات المندوب`, `اعرض صيدليات المندوب والاصناف والباتشات المسجلة لها في ملفات المبيعات.`, `Store`)}
   <section class="card"><header class="card-header">${sectionTitle(`الصيدليات المسجلة للمندوب`, `مطابقة الاسم باستخدام ملفات المشروع`, `Store`)}
-  ${button(`تجربة نموذج المرتجع`, `show-demo-builder`, `secondary`, `ClipboardPen`)}</header>
+  ${profile ? `` : button(`تجربة نموذج المرتجع`, `show-demo-builder`, `secondary`, `ClipboardPen`)}</header>
   <div class="card-body stack">
     ${salesScope.status === `loading` || salesScope.status === `idle` ? `<p class="scope-loading" role="status">جاري قراءة ملفات المبيعات والربط...</p>` : ``}
     ${salesScope.status === `error` ? `<div class="notice" role="alert"><span>${escapeHtml(salesScope.error)}</span>${button(`اعادة المحاولة`, `reload-sales-scope`)}</div>` : ``}
     ${salesScope.status === `ready` && salesScope.error ? `<div class="notice"><span>${escapeHtml(salesScope.error)}</span></div>` : ``}
     ${salesScope.status === `ready` && salesScope.discoveryIssue ? `<div class="notice"><span>${escapeHtml(salesScope.discoveryIssue)}</span></div>` : ``}
     ${picker}
+    ${profile && salesScope.status === `ready` && !entry ? `<div class="notice"><span>لا توجد مبيعات مطابقة لاسم المندوب المرتبط بحسابك.</span></div>` : ``}
     ${entry ? `<div class="kpis scope-kpis">${kpi(`صيدليات ضمن النطاق`,count,`Store`,`blue`)}${kpi(`المشرف`,escapeHtml(supervisor),`Users`,`gold`)}</div>
         <div class="input-wrap">${icon(`Search`)}<input type="search" id="scope-pharmacy-search" aria-label="ابحث ضمن صيدليات المندوب" placeholder="ابحث باسم الصيدلية او الكود" value="${escapeHtml(salesScope.filter)}"></div>
         <div id="scope-results" class="stack">${renderScopeOptions()}</div>` : ``}
@@ -415,11 +418,11 @@ function selectScopeMode(mode) {
 }
 
 function selectSalesRepresentative(name) {
-  Object.assign(salesScope, { entry: salesScope.index.has(name) ? name : null, selectedCode: ``, filter: ``, batchFilter: ``, selectedBatch: null });
+  Object.assign(salesScope, { entry: firebaseSession.profile?.representative || (salesScope.index.has(name) ? name : null), selectedCode: ``, filter: ``, batchFilter: ``, selectedBatch: null });
 }
 
 document.addEventListener(`change`, event => {
-  if (event.target.id !== `scope-rep`) return;
+  if (event.target.id !== `scope-rep` || firebaseSession.profile) return;
   selectSalesRepresentative(event.target.value);
   render();
   $(`#scope-rep`)?.focus();
@@ -443,7 +446,7 @@ document.addEventListener(`input`, event => {
   }
 });
 
-const loginMenu = { open: false, query: ``, active: -1, selection: null, pending: false };
+const loginMenu = { mode: `account`, open: false, query: ``, active: -1, selection: null, pending: false };
 
 function loginAccounts() {
   const representatives = Array.from(salesScope.index).sort(([a], [b]) => scopeOrder.compare(a, b))
@@ -478,6 +481,7 @@ function loginAccountOptions() {
 
 function login() {
   const selected = loginMenu.selection;
+  const preview = loginMenu.mode === `preview`;
   return `<main class="login login-experience">
     <section class="login-brand login-identity">
       <div class="login-brand-content">${brand()}
@@ -488,8 +492,8 @@ function login() {
     </section>
     <section class="login-side login-entry">
       <div class="login-panel"><div class="login-panel-mark">${icon(`ShieldCheck`)}</div>
-        <header><h2>تسجيل الدخول</h2><p>اختر حسابك لفتح مساحة العمل.</p></header>
-        <form id="login-form" class="login-form">
+        <header><h2>${preview ? `معاينة الواجهات` : `تسجيل الدخول`}</h2><p>${preview ? `اختر الحساب الذي تريد معاينته.` : `ادخل بيانات حسابك لفتح مساحة العمل.`}</p></header>
+        ${preview ? `<form id="login-form" class="login-form">
           <label class="field-label" id="login-account-label">الحساب</label>
           <div class="login-picker">
             <button type="button" id="login-trigger" class="login-trigger" data-action="login-toggle" aria-haspopup="listbox" aria-expanded="${loginMenu.open}" aria-labelledby="login-account-label login-trigger-text" aria-controls="login-options">
@@ -504,11 +508,36 @@ function login() {
             </div>
           </div>
           <button type="submit" id="login-submit" class="btn primary login-submit" ${selected && !loginMenu.pending ? `` : `disabled`}><span>دخول المعاينة</span>${icon(`ArrowLeft`)}</button>
-        </form>
-        <p class="login-footnote">${icon(`LockKeyhole`)} تسجيل الدخول في المعاينة لا يحتاج كلمة مرور.</p>
+        </form>` : firebaseLoginForm()}
+        <p class="login-footnote">${icon(preview ? `PanelsTopLeft` : `LockKeyhole`)}${preview ? `المعاينة لا تحتاج كلمة مرور.` : `مساحة العمل تفتح حسب صلاحية حسابك.`}</p>
+        <div class="login-mode-switch">${button(preview ? `الرجوع لتسجيل الدخول` : `معاينة الواجهات`, `login-mode`, `secondary`, preview ? `LogIn` : `PanelsTopLeft`, `data-mode="${preview ? `account` : `preview`}" ${firebaseSession.pending ? `disabled` : ``}`)}</div>
       </div>
     </section>
   </main>`;
+}
+
+function firebaseLoginForm() {
+  const disabled = firebaseSession.pending ? `disabled` : ``;
+  return `<form id="firebase-login-form" class="login-form">
+    ${field(`البريد الالكتروني`, `<input name="email" type="email" autocomplete="username" inputmode="email" dir="ltr" value="${escapeHtml(firebaseSession.email)}" required ${disabled}>`)}
+    ${field(`كلمة المرور`, `<input name="password" type="password" autocomplete="current-password" dir="ltr" required ${disabled}>`)}
+    ${firebaseSession.error ? `<p class="reason login-error" role="alert">${escapeHtml(firebaseSession.error)}</p>` : ``}
+    <button type="submit" class="btn primary login-submit" ${disabled}><span>دخول</span>${icon(`ArrowLeft`)}</button>
+  </form>`;
+}
+
+function loginLoader(message) {
+  return `<div class="login-loader" role="status" aria-live="polite"><div class="login-loader-core"><div class="login-loader-mark">${icon(`PackageCheck`)}</div><strong>دار الدواء</strong><span>${message}</span><div class="login-loader-track" aria-hidden="true"></div></div></div>`;
+}
+
+function selectLoginMode(mode) {
+  if (firebaseSession.pending || loginMenu.pending) return;
+  firebaseSession.revision++;
+  firebaseSession.error = ``;
+  Object.assign(loginMenu, { mode, open: false, query: ``, active: -1 });
+  render();
+  if (mode === `preview`) loadSalesScope();
+  else restoreFirebaseSession();
 }
 
 function loginSourceStatus() {
@@ -566,21 +595,22 @@ function chooseLoginAccount(index) {
   $(`#login-submit`)?.focus();
 }
 
-function showLogin() {
-  Object.assign(loginMenu, { open: false, query: ``, active: -1, pending: false });
+function showLogin(mode = `account`) {
+  if (firebaseSession.profile) return signOutFirebase();
+  Object.assign(loginMenu, { mode, open: false, query: ``, active: -1, pending: false });
   state.screen = `login`;
   render();
-  loadSalesScope();
+  if (mode === `preview`) loadSalesScope();
 }
 
 async function beginLogin() {
   const account = loginMenu.selection;
-  if (!account || loginMenu.pending) return;
+  if (!account || loginMenu.pending || firebaseSession.profile || loginMenu.mode !== `preview`) return;
   loginMenu.pending = true;
   toggleLoginMenu(false);
   $(`#login-submit`).disabled = true;
   app.setAttribute(`aria-busy`, `true`);
-  app.insertAdjacentHTML(`beforeend`, `<div class="login-loader" role="status" aria-live="polite"><div class="login-loader-core"><div class="login-loader-mark">${icon(`PackageCheck`)}</div><strong>دار الدواء</strong><span>جاري تجهيز مساحة العمل</span><div class="login-loader-track" aria-hidden="true"></div></div></div>`);
+  app.insertAdjacentHTML(`beforeend`, loginLoader(`جاري تجهيز مساحة العمل`));
   // Keep the entry transition visible for one short cycle and block repeat submits.
   await new Promise(resolve => setTimeout(resolve, 690));
   loginMenu.pending = false;
@@ -631,6 +661,175 @@ document.addEventListener(`keydown`, event => {
 document.addEventListener(`click`, event => {
   if (loginMenu.open && !event.target.closest(`.login-picker`)) toggleLoginMenu(false);
 });
+
+const firebaseConfig = {
+  apiKey: `AIzaSyCX-VfMPKDh1CgPOEsaAhqiFZ45VCnuYZs`,
+  authDomain: `returns-e8fce.firebaseapp.com`,
+  projectId: `returns-e8fce`,
+  storageBucket: `returns-e8fce.firebasestorage.app`,
+  messagingSenderId: `174594311451`,
+  appId: `1:174594311451:web:adf385d5492bae997bbfbe`,
+};
+
+const firebaseSession = { profile: null, pending: false, revision: 0, error: ``, email: `` };
+let firebaseClient;
+
+function getReturnsFirebase() {
+  if (firebaseClient) return firebaseClient;
+  const sdk = `https://www.gstatic.com/firebasejs/13.4.0`;
+  firebaseClient = Promise.all([
+    import(`${sdk}/firebase-app.js`),
+    import(`${sdk}/firebase-auth.js`),
+    import(`${sdk}/firebase-firestore.js`),
+  ]).then(([appSdk, authSdk, firestore]) => {
+    const returnsApp = appSdk.initializeApp(firebaseConfig);
+    const auth = authSdk.getAuth(returnsApp);
+    const db = firestore.getFirestore(returnsApp);
+    authSdk.onAuthStateChanged(auth, user => {
+      if (!firebaseSession.pending && firebaseSession.profile && user?.uid !== firebaseSession.profile.uid) clearFirebaseSession();
+    });
+    return { auth, authSdk, db, firestore };
+  }).catch(() => {
+    firebaseClient = null;
+    throw { code: `returns/sdk-unavailable` };
+  });
+  return firebaseClient;
+}
+
+function returnsProfile(user, data) {
+  if (!data || data.active !== true || !Object.hasOwn(roles, data.role)) {
+    throw { code: `returns/profile-unavailable` };
+  }
+  const representative = clean(data.representativeName);
+  if (data.role === `rep` && !representative) throw { code: `returns/rep-unassigned` };
+  return {
+    uid: user.uid,
+    role: data.role,
+    name: clean(data.displayName) || representative || user.email || roles[data.role].label,
+    representative,
+  };
+}
+
+async function fetchReturnsProfile(client, user) {
+  const path = client.firestore.doc(client.db, `returnProfiles`, user.uid);
+  const snap = await client.firestore.getDocFromServer(path);
+  return returnsProfile(user, snap.exists() ? snap.data() : null);
+}
+
+function firebaseLoginMessage(code) {
+  return ({
+    [`auth/invalid-credential`]: `البريد او كلمة المرور غير صحيحة.`,
+    [`auth/wrong-password`]: `البريد او كلمة المرور غير صحيحة.`,
+    [`auth/user-not-found`]: `البريد او كلمة المرور غير صحيحة.`,
+    [`auth/invalid-email`]: `تحقق من صيغة البريد الالكتروني.`,
+    [`auth/user-disabled`]: `الحساب موقوف. راجع مدير النظام.`,
+    [`auth/operation-not-allowed`]: `الدخول بالبريد وكلمة المرور غير مفعل في Firebase.`,
+    [`auth/too-many-requests`]: `حاول مرة ثانية بعد قليل.`,
+    [`auth/network-request-failed`]: `تعذر الاتصال بخدمة الدخول. تحقق من الاتصال وحاول مرة ثانية.`,
+    [`permission-denied`]: `تعذر قراءة صلاحية الحساب. راجع مدير النظام.`,
+    [`unavailable`]: `خدمة صلاحيات الحساب غير متاحة حاليا. حاول مرة ثانية.`,
+    [`returns/sdk-unavailable`]: `تعذر تحميل خدمة Firebase. حاول مرة ثانية.`,
+    [`returns/profile-unavailable`]: `الحساب موجود لكن مساحة عمله غير مفعلة. راجع مدير النظام.`,
+    [`returns/rep-unassigned`]: `اسم المندوب في ملفات المبيعات غير مربوط بحسابك.`,
+  })[code] ?? `تعذر تسجيل الدخول حاليا. حاول مرة ثانية.`;
+}
+
+function showFirebaseLoader(message) {
+  app.setAttribute(`aria-busy`, `true`);
+  app.insertAdjacentHTML(`beforeend`, loginLoader(message));
+}
+
+function enterFirebaseWorkspace(profile) {
+  firebaseSession.profile = profile;
+  firebaseSession.email = ``;
+  loginMenu.selection = null;
+  loginMenu.open = false;
+  sourceMode.current = `sales`;
+  selectSalesRepresentative(profile.role === `rep` ? profile.representative : null);
+  setRole(profile.role);
+  if (profile.role === `rep`) loadSalesScope();
+}
+
+async function activateFirebaseUser(operation) {
+  if (firebaseSession.pending) return;
+  firebaseSession.pending = true;
+  firebaseSession.error = ``;
+  render();
+  showFirebaseLoader(`جاري التحقق من الحساب والصلاحية`);
+  let client;
+  let user;
+  let profile;
+  try {
+    client = await getReturnsFirebase();
+    user = await operation(client);
+    if (user) profile = await fetchReturnsProfile(client, user);
+  } catch (error) {
+    firebaseSession.error = firebaseLoginMessage(error.code);
+    if (user && client?.auth.currentUser?.uid === user.uid) {
+      try { await client.authSdk.signOut(client.auth); } catch { /* The app remains behind the sign-in screen. */ }
+    }
+  } finally {
+    firebaseSession.pending = false;
+    app.removeAttribute(`aria-busy`);
+    if (profile) enterFirebaseWorkspace(profile);
+    else render();
+  }
+}
+
+function submitFirebaseLogin(form) {
+  const values = new FormData(form);
+  const email = String(values.get(`email`) || ``).trim();
+  const password = String(values.get(`password`) || ``);
+  if (!email || !password || firebaseSession.pending) return;
+  firebaseSession.email = email;
+  firebaseSession.revision++;
+  return activateFirebaseUser(async client => {
+    await client.authSdk.setPersistence(client.auth, client.authSdk.browserSessionPersistence);
+    const credential = await client.authSdk.signInWithEmailAndPassword(client.auth, email, password);
+    return credential.user;
+  });
+}
+
+async function restoreFirebaseSession() {
+  const revision = firebaseSession.revision;
+  try {
+    const client = await getReturnsFirebase();
+    await client.auth.authStateReady();
+    if (revision !== firebaseSession.revision || firebaseSession.pending || loginMenu.mode !== `account` || state.screen !== `login` || !client.auth.currentUser) return;
+    await activateFirebaseUser(() => client.auth.currentUser);
+  } catch {
+    // The form remains available so the user can retry an explicit sign-in.
+  }
+}
+
+function clearFirebaseSession() {
+  firebaseSession.revision++;
+  firebaseSession.profile = null;
+  firebaseSession.error = ``;
+  firebaseSession.email = ``;
+  loginMenu.mode = `account`;
+  loginMenu.selection = null;
+  loginMenu.open = false;
+  selectSalesRepresentative(null);
+  modal.close();
+  drawer.close();
+  state.screen = `login`;
+  render();
+}
+
+async function signOutFirebase() {
+  if (!firebaseSession.profile || firebaseSession.pending) return;
+  firebaseSession.pending = true;
+  try {
+    const client = await getReturnsFirebase();
+    await client.authSdk.signOut(client.auth);
+    clearFirebaseSession();
+  } catch {
+    notify(`تعذر تسجيل الخروج. حاول مرة ثانية.`);
+  } finally {
+    firebaseSession.pending = false;
+  }
+}
 
 'use strict';
 
@@ -698,7 +897,7 @@ const batch = id => batches.find(item => item.id === id);
 const trialActive = () => Boolean(state.trial && Date.now() < state.trial.end);
 const selectedRole = () => roles[state.role];
 const requestLabel = id => `RT-${id}`;
-const currentAccount = () => accountNames[Object.keys(roles).indexOf(state.role)];
+const currentAccount = () => firebaseSession.profile?.name ?? accountNames[Object.keys(roles).indexOf(state.role)];
 const money = amount => new Intl.NumberFormat(`en-JO`, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
 const tile = (symbol, color = ``) => `<span class="tile ${color}">${icon(symbol)}</span>`;
 const brand = () => `<div class="brand"><span class="brand-mark">${icon(`Cross`)}</span><div><span class="brand-name">دار الدواء</span><small class="brand-sub" lang="en">DAR AL DAWA</small></div></div>`;
@@ -728,20 +927,29 @@ function render() {
     return;
   }
   const role = selectedRole();
-  const links = state.role === `rep`
+  const profile = firebaseSession.profile;
+  const links = profile ? nav(role.title, profile.role === `rep` ? `builder` : `workspace`, role.icon) : state.role === `rep`
     ? nav(`انشاء طلب مرتجع`, `builder`, `ClipboardPen`) + nav(`طلبات معادة للتعديل`, `returned`, `RotateCcw`, repReturns().length)
     : nav(role.title, `workspace`, role.icon);
   const title = state.role === `rep` && state.page === `returned` ? `الطلبات المعادة للتعديل` : role.title;
   app.innerHTML = `<div class="app-shell"><aside class="sidebar" id="side-nav">
     ${brand()}<div><div class="side-label">مساحة العمل</div><nav class="side-nav" aria-label="مساحة العمل">${links}</nav></div>
-    <div class="side-bottom"><button class="side-action" data-action="roles">${icon(`PanelsTopLeft`)} واجهات المعاينة</button>
-    <div class="profile"><span class="avatar">${icon(`UserRound`)}</span><div><strong>${currentAccount()}</strong><small>${state.verified.has(state.role) ? `تم تاكيد الهوية في المعاينة` : role.label}</small></div>${iconButton(`شاشة الدخول`, `login`, `LogOut`)}</div></div>
+    <div class="side-bottom">${profile ? `` : `<button class="side-action" data-action="roles">${icon(`PanelsTopLeft`)} واجهات المعاينة</button>`}
+    <div class="profile"><span class="avatar">${icon(`UserRound`)}</span><div><strong>${escapeHtml(currentAccount())}</strong><small>${profile ? role.label : state.verified.has(state.role) ? `تم تاكيد الهوية في المعاينة` : role.label}</small></div>${iconButton(profile ? `تسجيل الخروج` : `شاشة الدخول`, `login`, `LogOut`)}</div></div>
   </aside><div><header class="topbar"><div class="top-title"><button type="button" class="icon-btn mobile-menu" data-action="menu" aria-controls="side-nav" aria-expanded="false" aria-label="القائمة">${icon(`Menu`)}</button>${icon(`PanelsTopLeft`)}<h2>${title}</h2></div>
-    <div class="top-tools">${reception()}${trialActive() ? badge(`تجربة محدودة`, `trial-badge`) : badge(`معاينة تفاعلية`, `trial-badge`)}<span class="divider"></span>${iconButton(`تبديل واجهة المعاينة`, `roles`, `Users`)}</div></header>
-    <main class="page" id="main-content">${state.verified.has(state.role) || (state.role === `rep` && sourceMode.current === `sales`) ? `` : `<div class="notice"><span>${icon(`ShieldCheck`)} اكد هويتك لتجربة اجراءات هذا الدور.</span>${button(`تاكيد هويتي كـ ${role.label}`, `verify`, `secondary`)}</div>`}
-    ${state.role === `rep` ? repPage() : state.role === `admin` ? adminPage() : queuePage()}
+    <div class="top-tools">${profile ? badge(`حساب موثق`) : `${reception()}${trialActive() ? badge(`تجربة محدودة`, `trial-badge`) : badge(`معاينة تفاعلية`, `trial-badge`)}<span class="divider"></span>${iconButton(`تبديل واجهة المعاينة`, `roles`, `Users`)}`}</div></header>
+    <main class="page" id="main-content">${profile || state.verified.has(state.role) || (state.role === `rep` && sourceMode.current === `sales`) ? `` : `<div class="notice"><span>${icon(`ShieldCheck`)} اكد هويتك لتجربة اجراءات هذا الدور.</span>${button(`تاكيد هويتي كـ ${role.label}`, `verify`, `secondary`)}</div>`}
+    ${profile ? authenticatedWorkspace(profile) : state.role === `rep` ? repPage() : state.role === `admin` ? adminPage() : queuePage()}
     </main></div></div>`;
   updateAdminTimer();
+}
+
+function authenticatedWorkspace(profile) {
+  if (profile.role === `rep`) return renderActualScope();
+  const role = roles[profile.role];
+  return `${hero(role.title, `حسابك مرتبط بمساحة هذا الدور.`, role.icon)}
+    <section class="card"><header class="card-header">${sectionTitle(`حساب موثق`, ``, `ShieldCheck`)}</header>
+    <div class="card-body"><p>تم تسجيل الدخول بدور ${role.label}. تظهر سجلات العمل بعد ربطها بقاعدة البيانات.</p></div></section>`;
 }
 
 function returnedCard(order) {
@@ -973,7 +1181,7 @@ function dialog(title, body) {
 }
 
 function setRole(role) {
-  if (!roles[role]) return;
+  if (!Object.hasOwn(roles, role) || (firebaseSession.profile && firebaseSession.profile.role !== role)) return;
   state.role = role;
   state.screen = `app`;
   state.page = role === `rep` ? `builder` : `workspace`;
@@ -1169,12 +1377,13 @@ const actions = {
   },
   navigate: ({page}) => { state.page = page; render(); window.scrollTo(0,0); },
   menu: (_,control) => { control.setAttribute(`aria-expanded`,String($(`#side-nav`).classList.toggle(`open`))); },
-  login: showLogin,
+  login: () => showLogin(),
+  'login-mode': ({mode}) => selectLoginMode(mode),
   'login-toggle': () => toggleLoginMenu(!loginMenu.open),
   'login-account': ({index}) => chooseLoginAccount(Number(index)),
   roles: () => dialog(`واجهات المعاينة`, `<div class="role-grid">${Object.entries(roles).map(([id,role]) => button(role.label,`role`,state.role === id ? `primary role-choice` : `secondary role-choice`,role.icon,`data-role="${id}"`)).join(``)}${button(`شاشة الدخول`,`login-dialog`,`secondary role-choice`,`LogIn`)}</div>`),
   role: ({role}) => setRole(role),
-  'login-dialog': () => { modal.close(); actions.login(); },
+  'login-dialog': () => { modal.close(); showLogin(`preview`); },
   verify: () => { state.verified.add(state.role); render(); notify(`تم تاكيد هوية الدور في المعاينة.`); },
   tab: ({tab}) => { state.tab = Number(tab); state.filter = ``; render(); },
   'choose-pharmacy': ({code}) => {
@@ -1356,6 +1565,7 @@ document.addEventListener(`submit`, event => {
   const form = event.target;
   const data = new FormData(form);
   if (form.id === `login-form`) beginLogin();
+  if (form.id === `firebase-login-form`) submitFirebaseLogin(form);
   if (form.id === `reason-form`) commitDecision(Number(form.dataset.target),$(`#decision-reason`).value);
   if (form.id === `scope-form` && state.verified.has(`admin`)) {
     state.accountScopes[form.dataset.role] = data.get(`scope`);
@@ -1381,7 +1591,7 @@ for (const element of [drawer,modal]) element.addEventListener(`click`,event => 
 });
 
 render();
-if (typeof window.location !== `undefined`) loadSalesScope();
+if (typeof window.location !== `undefined`) restoreFirebaseSession();
 
 </script>
 </body>
