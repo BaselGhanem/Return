@@ -25,6 +25,18 @@ dialog{border:0;color:var(--ink);box-shadow:0 24px 48px #0b3b3250}dialog::backdr
 @media(max-width:610px){.columns,.login{grid-template-columns:1fr}.login-brand{min-height:230px;gap:12px}.login-side{padding:17px}.hero{min-height:132px;padding:17px}.hero h1,h1{font-size:23px}.hero p{max-width:76%;font-size:11px}.orbit{width:67px;left:8%;border-radius:18px;opacity:.6}.orbit .icon{width:30px;height:30px}.kpis{gap:6px}.kpi{min-height:76px;padding:7px;gap:4px;align-items:flex-start;flex-direction:column}.kpi .tile{display:none}.kpi .num{font-size:20px}.kpi small{font-size:10px}.top-tools{gap:3px}.top-tools .divider,.top-title>.icon,.top-tools>.trial-badge{display:none}.top-title h2{font-size:13px}.page{gap:13px}.card-header,.card-body{padding:12px}.form-footer,.notice{align-items:flex-start}.notice>span{align-items:flex-start}.notice button{white-space:nowrap}.request-toolbar{align-items:flex-start;flex-direction:column}.responsive-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.responsive-table,.responsive-table tbody,.responsive-table tr,.responsive-table td{display:block;width:100%}.responsive-table tr{margin-bottom:8px;border:1px solid var(--line);border-radius:9px;padding:4px 8px}.responsive-table td{display:flex;justify-content:space-between;align-items:center;gap:7px;padding:5px;border-bottom:1px solid #ebf0ed}.responsive-table td:last-child{border:0}.responsive-table td::before{content:attr(data-label);font-weight:700;font-size:11px;color:var(--muted)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;transition-duration:.01ms!important}}
 
+.scope-mode{padding:7px 13px;border:1px solid #dce7e1;border-radius:10px;background:#fff}
+.scope-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+.scope-kpis .kpi:nth-child(2) .num{font-size:16px;overflow-wrap:anywhere}
+.scope-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.scope-item{color:var(--pine);font-family:inherit;text-align:start;display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #dae6df;border-radius:8px;background:#f9fcfa;padding:9px;font-size:12px;min-height:44px}
+.scope-item:hover,.scope-item[aria-pressed=true]{border-color:#498579;background:#e9f5ee}
+.scope-item bdi{font-family:Cairo,Tahoma,sans-serif;font-variant-numeric:tabular-nums;color:var(--muted)}
+.scope-limit{grid-column:1/-1}
+.scope-loading{background:var(--sage);border-radius:9px;padding:12px}
+@media(max-width:850px){.scope-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:475px){.scope-list{grid-template-columns:1fr}.scope-kpis .kpi:nth-child(2) .num{font-size:13px}}
+
 </style>
 </head>
 <body>
@@ -80,6 +92,220 @@ SOFTWARE.
 
 -->
 <script>
+// Workbooks use the same representative identity across years. Add each approved
+// source path here when its year is ready for use in the representative preview.
+const salesSources = [`Batches/2025_Sales.xlsx`];
+const mappingSource = `Mapping.xlsx`;
+const salesScope = { status: `idle`, entry: null, error: ``, index: new Map(), selectedCode: ``, filter: `` };
+const sourceMode = { current: `sales` };
+
+async function sourceWorkbook(path) {
+  const remote = `https://raw.githubusercontent.com/BaselGhanem/Return/main/${path}`;
+  const location = window.location;
+  const paths = location.protocol === `file:` ? [remote] : [new URL(path, location.href).href, remote];
+  for (const url of new Set(paths)) {
+    try {
+      const response = await fetch(url, { cache: `no-cache` });
+      if (!response.ok) continue;
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes[0] === 0x50 && bytes[1] === 0x4b) return bytes;
+    } catch {
+      // Retry with the repository source when the preview has no local assets.
+    }
+  }
+  throw new Error(path === mappingSource ? `تعذر تحميل ملف ربط المشرفين.` : `تعذر تحميل ملف المبيعات.`);
+}
+
+function openSpreadsheet(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const u16 = offset => view.getUint16(offset, true);
+  const u32 = offset => view.getUint32(offset, true);
+  const decoder = new TextDecoder();
+  let footer = bytes.length - 22;
+  const minimum = Math.max(0, footer - 65535);
+  while (footer >= minimum && (u32(footer) !== 0x06054b50 || footer + 22 + u16(footer + 20) !== bytes.length)) footer--;
+  if (footer < minimum || u16(footer + 4) || u16(footer + 6)) throw new Error(`ملف Excel غير قابل للقراءة.`);
+  const parts = new Map();
+  let cursor = u32(footer + 16);
+  for (let index = 0; index < u16(footer + 10); index++) {
+    if (u32(cursor) !== 0x02014b50) throw new Error(`بنية ملف Excel غير سليمة.`);
+    const nameLength = u16(cursor + 28);
+    const name = decoder.decode(bytes.subarray(cursor + 46, cursor + 46 + nameLength));
+    parts.set(name, { method: u16(cursor + 10), size: u32(cursor + 20), length: u32(cursor + 24), offset: u32(cursor + 42) });
+    cursor += 46 + nameLength + u16(cursor + 30) + u16(cursor + 32);
+  }
+  return {
+    has: name => parts.has(name),
+    async text(name) {
+      const part = parts.get(name);
+      if (!part || part.length > 64 * 1024 * 1024 || u32(part.offset) !== 0x04034b50) throw new Error(`تعذر قراءة احد اجزاء ملف Excel.`);
+      const start = part.offset + 30 + u16(part.offset + 26) + u16(part.offset + 28);
+      if (start + part.size > bytes.length) throw new Error(`احد اجزاء ملف Excel غير مكتمل.`);
+      const content = bytes.subarray(start, start + part.size);
+      if (part.method === 0) return decoder.decode(content);
+      if (part.method !== 8) throw new Error(`صيغة ضغط ملف Excel غير مدعومة.`);
+      const stream = new Blob([content]).stream().pipeThrough(new DecompressionStream(`deflate-raw`));
+      return new Response(stream).text();
+    },
+  };
+}
+
+const clean = value => String(value ?? ``).normalize(`NFKC`).replace(/\s+/gu, ` `).trim();
+const scopeSearchKey = value => clean(value).replace(/[\u064B-\u065F\u0670]/gu, ``).toLowerCase();
+const scopeOrder = new Intl.Collator(`ar`, { numeric: true });
+const salesHeaders = [`اسم المندوب`, `كود الصيدلية`, `اسم الصيدلية`];
+const mappingHeaders = [`اسم المندوب`, `اسم المشرف`];
+const xmlEntities = { amp: `&`, lt: `<`, gt: `>`, quot: `"`, apos: `'` };
+const unxml = text => text.replace(/&(#x[a-f\d]+|#\d+|amp|lt|gt|quot|apos);/giu, (_, key) => {
+  if (key[0] !== `#`) return xmlEntities[key];
+  return String.fromCodePoint(key[1] === `x` ? Number.parseInt(key.slice(2), 16) : Number(key.slice(1)));
+});
+const attr = (tag, name) => {
+  const match = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, `u`).exec(tag);
+  return match ? unxml(match[1] ?? match[2]) : ``;
+};
+
+function xmlTextRuns(part) {
+  return Array.from(part.matchAll(/<(?:\w+:)?t(?:\s[^>]*)?>([^<]*)<\/(?:\w+:)?t\s*>/gu), match => unxml(match[1])).join(``);
+}
+
+async function readScopeRows(bytes, sheetName, headers, add) {
+  const book = openSpreadsheet(bytes);
+  const [workbook, relationships, stringsXml] = await Promise.all([
+    book.text(`xl/workbook.xml`),
+    book.text(`xl/_rels/workbook.xml.rels`),
+    book.has(`xl/sharedStrings.xml`) ? book.text(`xl/sharedStrings.xml`) : ``,
+  ]);
+  const sheet = Array.from(workbook.matchAll(/<(?:\w+:)?sheet\s([^>]+)>/gu), m => m[1]).find(tag => attr(tag, `name`) === sheetName);
+  const id = sheet ? attr(sheet, `r:id`) : ``;
+  const rel = id && Array.from(relationships.matchAll(/<(?:\w+:)?Relationship\s([^>]+)>/gu), m => m[1]).find(tag => attr(tag, `Id`) === id);
+  if (!rel) throw new Error(`شيت ${sheetName} غير موجود.`);
+  const target = new URL(attr(rel, `Target`), `https://workbook.invalid/xl/workbook.xml`).pathname.slice(1);
+  const xml = await book.text(target);
+  const strings = Array.from(stringsXml.matchAll(/<(?:\w+:)?si(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?si\s*>/gu), m => xmlTextRuns(m[1]));
+  let columns = null;
+  let count = 0;
+  for (const row of xml.matchAll(/<(?:\w+:)?row\s[^>]*>([\s\S]*?)<\/(?:\w+:)?row\s*>/gu)) {
+    const values = new Map();
+    for (const cell of row[1].matchAll(/<(?:\w+:)?c\s([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c\s*>)/gu)) {
+      const column = attr(cell[1], `r`).match(/^[A-Z]+/u)?.[0];
+      if (!column || (columns && !columns.includes(column)) || !cell[2]) continue;
+      const raw = cell[2].match(/<(?:\w+:)?v>([^<]*)<\/(?:\w+:)?v>/u)?.[1] ?? ``;
+      const type = attr(cell[1], `t`);
+      const value = type === `s` ? strings[Number(raw)] : type === `inlineStr` ? xmlTextRuns(cell[2]) : unxml(raw);
+      values.set(column, clean(value));
+    }
+    if (!columns) {
+      if (!values.size) continue;
+      columns = headers.map(header => Array.from(values).find(([, value]) => value === header)?.[0]);
+      if (columns.some(column => !column)) throw new Error(`اعمدة شيت ${sheetName} تختلف عن القالب.`);
+      continue;
+    }
+    const line = columns.map(column => values.get(column) ?? ``);
+    if (line.every(Boolean)) {
+      add(...line);
+      count++;
+    }
+  }
+  if (!columns || !count) throw new Error(`شيت ${sheetName} لا يحتوي صفوفا مكتملة.`);
+}
+
+function addRepPharmacy(index, rep, code, name) {
+  if (!index.has(rep)) index.set(rep, { locations: new Map(), supervisors: new Set() });
+  index.get(rep).locations.set(code, name);
+}
+
+function applyRepSupervisor(index, rep, supervisor) {
+  index.get(rep)?.supervisors.add(supervisor);
+}
+
+async function loadSalesScope() {
+  if ([`loading`, `ready`].includes(salesScope.status)) return;
+  salesScope.status = `loading`;
+  refreshScopeIfVisible();
+  try {
+    const index = new Map();
+    const [sales, mapping] = await Promise.all([
+      Promise.all(salesSources.map(sourceWorkbook)),
+      sourceWorkbook(mappingSource).catch(() => null),
+    ]);
+    for (const file of sales) await readScopeRows(file, `Sales`, salesHeaders, (...row) => addRepPharmacy(index, ...row));
+    let mappingIssue = ``;
+    try {
+      if (!mapping) throw new Error(`تعذر تحميل ملف ربط المشرفين.`);
+      await readScopeRows(mapping, `Supervisors`, mappingHeaders, (...row) => applyRepSupervisor(index, ...row));
+    } catch (error) {
+      mappingIssue = error.message;
+    }
+    Object.assign(salesScope, { index, status: `ready`, error: mappingIssue });
+  } catch (error) {
+    Object.assign(salesScope, { status: `error`, error: error.message || `تعذر تحميل نطاق المندوبين.` });
+  }
+  refreshScopeIfVisible();
+}
+
+function refreshScopeIfVisible() {
+  if (state.screen === `app` && state.role === `rep` && state.page === `builder` && sourceMode.current === `sales`) render();
+}
+
+function repScopeRows() {
+  const filter = scopeSearchKey(salesScope.filter);
+  const locations = salesScope.index.get(salesScope.entry)?.locations ?? new Map();
+  return Array.from(locations).filter(([code, name]) => scopeSearchKey(`${code} ${name}`).includes(filter));
+}
+
+function renderScopeOptions() {
+  const items = repScopeRows();
+  const chosen = salesScope.index.get(salesScope.entry)?.locations.get(salesScope.selectedCode);
+  return `<div class="scope-list" aria-label="نتائج الصيدليات" aria-live="polite">${items.slice(0,24).map(([code, name]) =>
+    `<button class="scope-item" type="button" data-action="scope-pharmacy" data-code="${escapeHtml(code)}" aria-pressed="${code === salesScope.selectedCode}"><strong>${escapeHtml(name)}</strong><bdi>${escapeHtml(code)}</bdi></button>`).join(``) || `<p class="empty">لا توجد صيدليات مطابقة.</p>`}
+    ${items.length > 24 ? `<small class="scope-limit">اول 24 نتيجة من ${items.length}. ابحث بالاسم او الكود لتضييق النتائج.</small>` : ``}</div>
+    ${chosen ? `<div class="sub-card"><h3>${escapeHtml(chosen)}</h3><small>كود الصيدلية <bdi>${escapeHtml(salesScope.selectedCode)}</bdi></small><small>عرض الباتشات والرصيد لهذه الصيدلية يحتاج ربط المرحلة التالية.</small></div>` : ``}`;
+}
+
+function renderActualScope() {
+  const entry = salesScope.index.get(salesScope.entry);
+  const count = entry?.locations.size ?? 0;
+  const supervisor = entry?.supervisors.size === 1
+    ? Array.from(entry.supervisors)[0]
+    : entry?.supervisors.size > 1 ? `اكثر من مشرف في ملف الربط` : `غير موجود في ملف الربط`;
+  const picker = salesScope.status === `ready` ? `<label class="field"><span>المندوب في ملف المبيعات</span>
+    <select id="scope-rep"><option value="">اختر اسم المندوب</option>${Array.from(salesScope.index.keys()).sort(scopeOrder.compare).map(rep =>
+      `<option value="${escapeHtml(rep)}" ${rep === salesScope.entry ? `selected` : ``}>${escapeHtml(rep)}</option>`).join(``)}</select></label>` : ``;
+  return `${hero(`نطاق صيدليات المندوب`, `اعرض الصيدليات المرتبطة باسم المندوب في مبيعات 2025.`, `Store`)}
+  <section class="card"><header class="card-header">${sectionTitle(`الصيدليات المسجلة للمندوب`, `مطابقة الاسم باستخدام ملفات المشروع`, `Store`)}
+  ${button(`تجربة نموذج المرتجع`, `show-demo-builder`, `secondary`, `ClipboardPen`)}</header>
+  <div class="card-body stack">
+    ${salesScope.status === `loading` || salesScope.status === `idle` ? `<p class="scope-loading" role="status">جاري قراءة ملفات المبيعات والربط...</p>` : ``}
+    ${salesScope.status === `error` ? `<div class="notice" role="alert"><span>${escapeHtml(salesScope.error)}</span>${button(`اعادة المحاولة`, `reload-sales-scope`)}</div>` : ``}
+    ${salesScope.status === `ready` && salesScope.error ? `<div class="notice"><span>${escapeHtml(salesScope.error)}</span></div>` : ``}
+    ${picker}
+    ${entry ? `<div class="kpis scope-kpis">${kpi(`صيدليات ضمن النطاق`,count,`Store`,`blue`)}${kpi(`المشرف`,escapeHtml(supervisor),`Users`,`gold`)}</div>
+        <div class="input-wrap">${icon(`Search`)}<input type="search" id="scope-pharmacy-search" aria-label="ابحث ضمن صيدليات المندوب" placeholder="ابحث باسم الصيدلية او الكود" value="${escapeHtml(salesScope.filter)}"></div>
+        <div id="scope-results" class="stack">${renderScopeOptions()}</div>` : ``}
+  </div></section>`;
+}
+
+function selectScopeMode(mode) {
+  sourceMode.current = mode;
+  render();
+  if (mode === `sales`) loadSalesScope();
+}
+
+document.addEventListener(`change`, event => {
+  if (event.target.id !== `scope-rep`) return;
+  const name = event.target.value;
+  Object.assign(salesScope, { entry: salesScope.index.has(name) ? name : null, selectedCode: ``, filter: `` });
+  render();
+  $(`#scope-rep`)?.focus();
+});
+
+document.addEventListener(`input`, event => {
+  if (event.target.id !== `scope-pharmacy-search`) return;
+  salesScope.filter = event.target.value;
+  $(`#scope-results`).innerHTML = renderScopeOptions();
+});
+
 'use strict';
 
 const roles = {
@@ -186,7 +412,7 @@ function render() {
     <div class="profile"><span class="avatar">${icon(`UserRound`)}</span><div><strong>${currentAccount()}</strong><small>${state.verified.has(state.role) ? `تم تاكيد الهوية في المعاينة` : role.label}</small></div>${iconButton(`شاشة الدخول`, `login`, `LogOut`)}</div></div>
   </aside><div><header class="topbar"><div class="top-title"><button type="button" class="icon-btn mobile-menu" data-action="menu" aria-controls="side-nav" aria-expanded="false" aria-label="القائمة">${icon(`Menu`)}</button>${icon(`PanelsTopLeft`)}<h2>${title}</h2></div>
     <div class="top-tools">${reception()}${trialActive() ? badge(`تجربة محدودة`, `trial-badge`) : badge(`معاينة تفاعلية`, `trial-badge`)}<span class="divider"></span>${iconButton(`تبديل واجهة المعاينة`, `roles`, `Users`)}</div></header>
-    <main class="page" id="main-content">${state.verified.has(state.role) ? `` : `<div class="notice"><span>${icon(`ShieldCheck`)} اكد هويتك لتجربة اجراءات هذا الدور.</span>${button(`تاكيد هويتي كـ ${role.label}`, `verify`, `secondary`)}</div>`}
+    <main class="page" id="main-content">${state.verified.has(state.role) || (state.role === `rep` && sourceMode.current === `sales`) ? `` : `<div class="notice"><span>${icon(`ShieldCheck`)} اكد هويتك لتجربة اجراءات هذا الدور.</span>${button(`تاكيد هويتي كـ ${role.label}`, `verify`, `secondary`)}</div>`}
     ${state.role === `rep` ? repPage() : state.role === `admin` ? adminPage() : queuePage()}
     </main></div></div>`;
   updateAdminTimer();
@@ -209,8 +435,10 @@ function returnedCard(order) {
 }
 
 function repPage() {
+  if (sourceMode.current === `sales` && state.page === `builder`) return renderActualScope();
   const returned = repReturns();
   return `${hero(state.page === `returned` ? `الطلبات المعادة للتعديل` : `انشاء طلب مرتجع`, state.page === `returned` ? `راجع سبب الاعادة وعدل الكميات ثم ارسل الطلب للمراجعة.` : selectedRole().description, `PackageCheck`)}
+  ${state.page === `builder` ? `<div class="scope-mode actions spread"><small>بيانات تجريبية لنموذج المرتجع</small>${button(`نطاق مبيعات 2025`, `show-sales-scope`, `secondary`, `Store`)}</div>` : ``}
   <div class="kpis">${kpi(`طلبات معادة للتعديل`, returned.length, `RotateCcw`, `gold`)}${kpi(`صيدليات ضمن النطاق`, pharmacies.length, `Store`, `blue`)}${kpi(`استقبال طلبات الفريق`, state.intake ? `مفتوح` : `مغلق`, `CircleCheck`, ``)}</div>
   ${state.page === `returned` ? `<section class="card"><header class="card-header"><h2>طلبات تحتاج تعديل</h2>${button(`انشاء طلب`, `navigate`, `secondary`, `Plus`, `data-page="builder"`)}</header><div class="card-body">${returned.map(returnedCard).join(``) || `<p class="empty">لا توجد طلبات معادة حاليا.</p>`}</div></section>` : `<div class="columns"><section class="card" id="builder-card"><header class="card-header">${sectionTitle(`بيانات طلب المرتجع`, `حدد الصيدلية والباتشات والكميات المطلوبة`, `ClipboardPen`)}</header><div class="card-body" id="builder">${builder()}</div></section>
     <div class="stack"><section class="card"><header class="card-header">${sectionTitle(`طلبات معادة للتعديل`, `طلبات تحتاج الى مراجعتك`, `RotateCcw`, `gold`)}</header><div class="card-body">${returned.slice(0, 2).map(returnedCard).join(``) || `<p class="empty">لا توجد طلبات معادة حاليا.</p>`}</div></section>
@@ -611,6 +839,16 @@ function submitDraft() {
 }
 
 const actions = {
+  'show-demo-builder': () => selectScopeMode(`demo`),
+  'show-sales-scope': () => selectScopeMode(`sales`),
+  'reload-sales-scope': loadSalesScope,
+  'scope-pharmacy': ({code}) => {
+    if (!salesScope.index.get(salesScope.entry)?.locations.has(code)) return;
+    salesScope.selectedCode = code;
+    const results = $(`#scope-results`);
+    results.innerHTML = renderScopeOptions();
+    results.querySelector(`[aria-pressed="true"]`)?.focus();
+  },
   navigate: ({page}) => { state.page = page; render(); window.scrollTo(0,0); },
   menu: (_,control) => { control.setAttribute(`aria-expanded`,String($(`#side-nav`).classList.toggle(`open`))); },
   login: () => { state.screen = `login`; render(); },
@@ -823,6 +1061,7 @@ for (const element of [drawer,modal]) element.addEventListener(`click`,event => 
 });
 
 render();
+if (typeof window.location !== `undefined`) loadSalesScope();
 
 </script>
 </body>
