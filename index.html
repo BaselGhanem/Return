@@ -514,6 +514,7 @@ function login() {
           </div>
           <button type="submit" id="login-submit" class="btn primary login-submit" ${selected && !loginMenu.pending ? `` : `disabled`}><span>دخول</span>${icon(`ArrowLeft`)}</button>
         </form>` : firebaseLoginForm()}
+        <div class="login-mode-switch">${button(`مزامنة Firebase`,`cloud-dialog`,`secondary`,`Users`)}</div>
         <p class="login-footnote">${icon(preview ? `PanelsTopLeft` : `LockKeyhole`)}${preview ? `الدخول مبدئيا بدون كلمة مرور.` : `مساحة العمل تفتح حسب صلاحية حسابك.`}</p>
         ${useFirebaseAccounts ? `<div class="login-mode-switch">${button(preview ? `الرجوع لتسجيل الدخول` : `معاينة الواجهات`, `login-mode`, `secondary`, preview ? `LogIn` : `PanelsTopLeft`, `data-mode="${preview ? `account` : `preview`}" ${firebaseSession.pending ? `disabled` : ``}`)}</div>` : ``}
       </div>
@@ -602,6 +603,7 @@ function chooseLoginAccount(index) {
 
 function showLogin(mode = `preview`) {
   if (firebaseSession.profile) return signOutFirebase();
+  if (cloudWorkflow.member) disconnectWorkflowCloud();
   Object.assign(loginMenu, { mode, open: false, query: ``, active: -1, pending: false });
   state.screen = `login`;
   render();
@@ -840,7 +842,7 @@ async function signOutFirebase() {
 }
 
 const workflowStorageKey = `dar-al-dawa-return-workflow-v1`;
-const workflowDraft = { pharmacy: ``, type: `بضاعة جيدة`, note: ``, lines: [], sending: false, receipt: null };
+const workflowDraft = { pharmacy: ``, type: `بضاعة جيدة`, note: ``, lines: [], sending: false, receipt: null, remoteId: null };
 const approvalAccount = { supervisor: null };
 
 function readWorkflowOrders() {
@@ -870,7 +872,7 @@ function changeWorkflowLedger(change) {
 }
 
 function resetWorkflowDraft() {
-  Object.assign(workflowDraft, { pharmacy: ``, type: `بضاعة جيدة`, note: ``, lines: [], sending: false, receipt: null });
+  Object.assign(workflowDraft, { pharmacy: ``, type: `بضاعة جيدة`, note: ``, lines: [], sending: false, receipt: null, remoteId: null });
 }
 
 function workflowSearch(value, query) {
@@ -896,7 +898,14 @@ function reservedQuantity(orders, pharmacyCode, key, except = null) {
 }
 
 function availableForReturn(record, code, orders, except = null) {
-  return Math.max(0, Math.floor(salesBatchBalance(record) - reservedQuantity(orders, code, returnRecordKey(record.product, record.batch), except)));
+  const key = returnRecordKey(record.product, record.batch);
+  if (cloudWorkflow.member) {
+    if (cloudWorkflow.balanceCode !== code || !cloudWorkflow.balanceReady) return 0;
+    const used = cloudWorkflow.balance.get(key) ?? 0;
+    const previous = except ? orders.find(order=>order.id===except)?.lines.find(line=>returnRecordKey(line.product,line.batch)===key)?.quantity ?? 0 : 0;
+    return Math.max(0, Math.floor(salesBatchBalance(record) - Math.max(0,used-previous)));
+  }
+  return Math.max(0, Math.floor(salesBatchBalance(record) - reservedQuantity(orders, code, key, except)));
 }
 
 function workflowError(line, rep, code, orders, except = null) {
@@ -911,7 +920,8 @@ function workflowError(line, rep, code, orders, except = null) {
 
 function workflowDraftError(orders = state.requests) {
   if (!returnRep() || !repLocations().has(workflowDraft.pharmacy)) return `اختر الصيدلية من نتائج البحث.`;
-  if (!state.intake) return `استقبال طلبات المرتجعات مغلق.`;
+  if (!cloudWorkflow.member && !state.intake) return `استقبال طلبات المرتجعات مغلق.`;
+  if (cloudWorkflow.member && !cloudWorkflow.balanceReady) return `جاري التحقق من الرصيد المشترك.`;
   if (!workflowDraft.lines.length) return `اضف صنفا واحدا على الاقل.`;
   if (workflowDraft.note.length > 500) return `الملاحظة تتجاوز 500 حرف.`;
   const duplicateKeys = new Set(workflowDraft.lines.map(line => returnRecordKey(line.product,line.batch)));
@@ -935,7 +945,7 @@ function currentApproval(order) {
 }
 
 function myWorkflowOrders() {
-  return state.requests.filter(order => order.workflow && order.rep === returnRep()).sort((a,b) => b.id-a.id);
+  return state.requests.filter(order => order.workflow && order.rep === returnRep()).sort((a,b) => (b.createdAt ?? b.id) - (a.createdAt ?? a.id));
 }
 
 function renderMyReturns() {
@@ -1043,7 +1053,7 @@ function renderWorkflowBuilder() {
       <div class="builder-section stack">
         <div class="two-fields">${field(`نوع المرتجع`,`<select id="return-type-choice">${[`بضاعة جيدة`,`منتهية الصلاحية`].map(type=>`<option ${type===workflowDraft.type?`selected`:``}>${type}</option>`).join(``)}</select>`)}
         ${field(`ملاحظة (اختياري)`,`<input id="return-note" maxlength="500" value="${escapeHtml(workflowDraft.note)}">`)}</div>
-        <div class="actions spread"><small>رصيد المعاينة يخصم طلبات هذا المتصفح.</small>
+        <div class="actions spread"><small id="cloud-balance-state">${cloudWorkflow.member ? (cloudWorkflow.balanceReady ? `الرصيد متزامن مع Firebase.` : `جاري التحقق من الرصيد المشترك...` ) : `رصيد المعاينة يخصم طلبات هذا المتصفح.`}</small>
           ${button(`ارسال للموافقات`,`return-submit`,`primary`,`Send`,`id="return-submit" ${workflowDraftError() || workflowDraft.sending ? `disabled` : ``}`)}</div>
       </div>` : ``}
     </div></section>`;
@@ -1061,6 +1071,8 @@ function pickWorkflowOption(control) {
       workflowDraft.pharmacy = control.dataset.value;
       workflowDraft.lines = [{product:``,batch:``,quantity:1}];
       workflowDraft.receipt = null;
+      workflowDraft.remoteId = null;
+      selectCloudBalance(workflowDraft.pharmacy);
     }
     render();
     $(`#return-search-product-0`)?.focus();
@@ -1080,7 +1092,7 @@ async function submitWorkflowReturn() {
   workflowDraft.sending = true;
   updateReturnValidation();
   try {
-    const order = await changeWorkflowLedger(orders => {
+    const order = cloudWorkflow.member ? await submitCloudReturn() : await changeWorkflowLedger(orders => {
       const error = workflowDraftError(orders);
       if (error) throw new Error(error);
       const record = {
@@ -1098,7 +1110,7 @@ async function submitWorkflowReturn() {
     workflowDraft.receipt = order.id;
     render();
   } catch (error) {
-    notify(error.message || `تعذر ارسال المرتجع في المعاينة.`);
+    notify(cloudWorkflow.member ? cloudErrorMessage(error) : error.message || `تعذر ارسال المرتجع في المعاينة.`);
   } finally {
     workflowDraft.sending = false;
     updateReturnValidation();
@@ -1135,6 +1147,7 @@ function workflowTargets(order) {
 
 function workflowEditError(order, lines, orders) {
   if (salesScope.status !== `ready`) return `بيانات المبيعات غير جاهزة.`;
+  if (cloudWorkflow.member && (cloudWorkflow.balanceCode !== order.pharmacy || !cloudWorkflow.balanceReady)) return `جاري التحقق من الرصيد المشترك.`;
   return lines.map(line=>workflowError(line,order.rep,order.pharmacy,orders,order.id)).find(Boolean) || ``;
 }
 
@@ -1143,6 +1156,7 @@ async function commitWorkflowDecision(target, reason = ``) {
   const snapshot = openRequest;
   if (!workflowTargets(snapshot.order).includes(target)) return;
   if ([4,5,7].includes(target) && (!reason.trim() || reason.length > 500)) return;
+  if (cloudWorkflow.member) return decideCloudReturn(snapshot,target,reason);
   try {
     await changeWorkflowLedger(orders => {
       const order = orders.find(item=>item.id === snapshot.order.id);
@@ -1191,6 +1205,7 @@ function openWorkflowOrder(order) {
   if (!canReadWorkflow(order)) return;
   const edit = state.role === `rep` && order.status === 5;
   openRequest = {order,status:order.status,lines:order.lines.map(line=>({...line}))};
+  if (edit) selectCloudBalance(order.pharmacy);
   drawer.innerHTML = `<header class="dialog-header"><div><h2 id="drawer-title">طلب المرتجع <bdi>${requestLabel(order.id)}</bdi></h2><small>${escapeHtml(workflowTicket(order))}</small></div>${iconButton(`اغلاق التفاصيل`,`close-drawer`,`X`)}</header>
     <div class="dialog-body"><div class="actions spread">${statusBadge(order.status)}<small>عند مين: ${escapeHtml(currentApproval(order))}</small></div>${progressTracker(order)}
     <div class="two-fields"><div><small>المندوب</small><div>${escapeHtml(order.rep)}</div></div><div><small>المشرف</small><div>${escapeHtml(order.supervisor || `غير محدد`)}</div></div></div>
@@ -1280,7 +1295,7 @@ document.addEventListener(`keydown`, event => {
 });
 
 if (typeof window.addEventListener === `function`) window.addEventListener(`storage`, event => {
-  if (event.key !== workflowStorageKey) return;
+  if (event.key !== workflowStorageKey || cloudWorkflow.member) return;
   try {
     syncWorkflowOrders();
     if (state.screen === `app`) {
@@ -1289,6 +1304,210 @@ if (typeof window.addEventListener === `function`) window.addEventListener(`stor
     }
   } catch { /* Do not interrupt an in-progress form if browser storage is unavailable. */ }
 });
+
+const cloudWorkflow = {
+  member: null, client: null, pending: false, uid: ``, unsubscribeOrders: null, unsubscribeBalance: null,
+  balanceCode: ``, balanceReady: false, balance: new Map(), orderError: ``,
+};
+
+async function cloudReturnsClient() {
+  const client = await getReturnsFirebase();
+  const functions = await import(`https://www.gstatic.com/firebasejs/13.4.0/firebase-functions.js`);
+  const endpoint = functions.getFunctions(client.auth.app, `us-central1`);
+  return {
+    ...client,
+    session: functions.httpsCallable(endpoint, `returnsSession`),
+    submit: functions.httpsCallable(endpoint, `returnsSubmit`),
+    decide: functions.httpsCallable(endpoint, `returnsDecide`),
+  };
+}
+
+function cloudErrorMessage(issue) {
+  if (issue.code === `auth/operation-not-allowed`) return `الدخول المؤقت بالاجهزة غير مفعل في Firebase.`;
+  if (issue.code === `functions/not-found` || issue.code === `functions/unavailable`) return `خدمة المرتجعات المشتركة غير متاحة حاليا.`;
+  if (issue.code === `returns/sdk-unavailable`) return `تعذر تحميل Firebase.`;
+  return issue.message || `تعذر الاتصال بمزامنة Firebase.`;
+}
+
+function cloudConnectDialog(message = ``) {
+  const uid = cloudWorkflow.uid;
+  const body = `<div class="stack">
+    <p>اتصل بمساحة العمل المشتركة باستخدام جهاز مفعل. الحسابات الدائمة تبقى للمرحلة الاخيرة.</p>
+    ${message ? `<p class="reason" role="status">${escapeHtml(message)}</p>` : ``}
+    ${uid ? field(`معرف الجهاز للتفعيل`, `<input readonly id="cloud-device-id" dir="ltr" value="${escapeHtml(uid)}">`) : ``}
+    <div class="actions">${button(uid ? `تحقق من التفعيل` : `اتصال بـ Firebase`, `connect-cloud`, `primary`, `ArrowLeft`, cloudWorkflow.pending ? `disabled` : ``)}
+      ${uid ? button(`نسخ المعرف`, `copy-cloud-id`, `secondary`, `ClipboardList`) : ``}</div></div>`;
+  if (modal.open) modal.close();
+  dialog(`مزامنة الطلبات بين الاجهزة`,body);
+}
+
+async function connectWorkflowCloud() {
+  if (cloudWorkflow.pending || cloudWorkflow.member) return;
+  cloudWorkflow.pending = true;
+  cloudConnectDialog(`جاري التحقق من الجهاز...`);
+  let message = ``;
+  try {
+    const client = await cloudReturnsClient();
+    await client.auth.authStateReady();
+    const user = client.auth.currentUser ?? (await client.authSdk.signInAnonymously(client.auth)).user;
+    cloudWorkflow.uid = user.uid;
+    const response = await client.session();
+    enterWorkflowCloud(client,response.data);
+  } catch (issue) {
+    message = cloudErrorMessage(issue);
+  } finally {
+    cloudWorkflow.pending = false;
+    if (!cloudWorkflow.member) cloudConnectDialog(message);
+  }
+}
+
+function enterWorkflowCloud(client, member) {
+  if (!member || !Object.hasOwn(roles,member.role)) throw new Error(`صلاحية هذا الجهاز غير صالحة.`);
+  cloudWorkflow.member = member;
+  cloudWorkflow.client = client;
+  cloudWorkflow.orderError = ``;
+  resetWorkflowDraft();
+  syncWorkflowOrders([]);
+  if (member.role === `rep`) salesScope.entry = member.representative;
+  approvalAccount.supervisor = member.role === `supervisor` ? member.supervisor : null;
+  setRole(member.role);
+  watchCloudOrders();
+  if (member.role === `rep`) loadSalesScope();
+}
+
+function disconnectWorkflowCloud() {
+  cloudWorkflow.unsubscribeOrders?.();
+  cloudWorkflow.unsubscribeBalance?.();
+  Object.assign(cloudWorkflow, {
+    member:null, client:null, unsubscribeOrders:null, unsubscribeBalance:null,
+    balanceCode:``, balanceReady:false, balance:new Map(), orderError:``,
+  });
+  approvalAccount.supervisor = null;
+  resetWorkflowDraft();
+  try { syncWorkflowOrders(); } catch { syncWorkflowOrders([]); }
+}
+
+function cloudOrderConstraint(member, firestore) {
+  switch (member.role) {
+    case `rep`: return firestore.where(`rep`,`==`,member.representative);
+    case `supervisor`: return firestore.where(`supervisor`,`==`,member.supervisor);
+    case `head`: return firestore.where(`status`,`in`,[0,4]);
+    case `manager`: return firestore.where(`status`,`==`,2);
+    case `finance`: return firestore.where(`status`,`in`,[3,6]);
+    default: return null;
+  }
+}
+
+function watchCloudOrders() {
+  const member = cloudWorkflow.member;
+  const { db, firestore } = cloudWorkflow.client;
+  const constraint = cloudOrderConstraint(member,firestore);
+  if (!constraint) return;
+  const orders = firestore.query(firestore.collection(db,`returnRequestsV1`),constraint);
+  cloudWorkflow.unsubscribeOrders = firestore.onSnapshot(orders,snapshot=>{
+    if (cloudWorkflow.member !== member) return;
+    cloudWorkflow.orderError = ``;
+    syncWorkflowOrders(snapshot.docs.map(doc=>doc.data()).sort((a,b)=>b.createdAt-a.createdAt));
+    if (state.role !== `rep` || state.page === `my-returns`) render();
+  },issue=>{
+    if (cloudWorkflow.member !== member) return;
+    cloudWorkflow.orderError = `تعذر تحميل الطلبات المشتركة.`;
+    notify(cloudErrorMessage(issue));
+  });
+}
+
+function selectCloudBalance(code) {
+  if (!cloudWorkflow.member || cloudWorkflow.member.role !== `rep` || cloudWorkflow.balanceCode === code) return;
+  cloudWorkflow.unsubscribeBalance?.();
+  cloudWorkflow.balanceCode = code;
+  cloudWorkflow.balance = new Map();
+  cloudWorkflow.balanceReady = false;
+  const { db, firestore } = cloudWorkflow.client;
+  const rep = cloudWorkflow.member.representative;
+  const balances = firestore.query(firestore.collection(db,`returnReservations`),firestore.where(`rep`,`==`,rep),firestore.where(`pharmacy`,`==`,code));
+  cloudWorkflow.unsubscribeBalance = firestore.onSnapshot(balances,{includeMetadataChanges:true},snapshot=>{
+    if (cloudWorkflow.balanceCode !== code || cloudWorkflow.member?.representative !== rep) return;
+    cloudWorkflow.balance = new Map(snapshot.docs.map(doc=>{
+      const item = doc.data();
+      return [returnRecordKey(item.product,item.batch),item.used];
+    }));
+    cloudWorkflow.balanceReady = !snapshot.metadata.fromCache;
+    refreshCloudBalanceFields();
+  },issue=>{
+    cloudWorkflow.balanceReady = false;
+    refreshCloudBalanceFields();
+    notify(cloudErrorMessage(issue));
+  });
+}
+
+function refreshCloudBalanceFields() {
+  if (drawer.open && openRequest?.order.status === 5 && cloudWorkflow.member?.role === `rep`) {
+    const issue = workflowEditError(openRequest.order,openRequest.lines,state.requests);
+    const submit = $(`#workflow-resubmit`);
+    if (submit) submit.disabled = Boolean(issue);
+    const status = $(`#workflow-edit-error`);
+    if (status) status.textContent = issue;
+    openRequest.lines.forEach((line,index)=>{
+      const item = recordsForReturn(openRequest.order.rep,openRequest.order.pharmacy).get(returnRecordKey(line.product,line.batch));
+      const input = $(`[data-return-edit="${index}"]`);
+      if (item && input) input.max = availableForReturn(item,openRequest.order.pharmacy,state.requests,openRequest.order.id);
+    });
+  }
+  if (state.screen !== `app` || state.role !== `rep` || state.page !== `builder`) return;
+  const syncState = $(`#cloud-balance-state`);
+  if (syncState) syncState.textContent = cloudWorkflow.balanceReady ? `الرصيد متزامن مع Firebase.` : `جاري التحقق من الرصيد المشترك...`;
+  workflowDraft.lines.forEach((line,index)=>{
+    const status = $(`#return-line-status-${index}`);
+    if (status) status.innerHTML = returnLineStatus(line,index);
+    const input = $(`[data-return-quantity][data-index="${index}"]`);
+    const record = recordsForReturn(returnRep(),workflowDraft.pharmacy).get(returnRecordKey(line.product,line.batch));
+    if (input && record) input.max = availableForReturn(record,workflowDraft.pharmacy,state.requests);
+    const select = $(`[data-return-batch][data-index="${index}"]`);
+    if (!select) return;
+    for (const option of select.options) {
+      if (!option.value) continue;
+      const item = recordsForReturn(returnRep(),workflowDraft.pharmacy).get(returnRecordKey(line.product,option.value));
+      if (!item) continue;
+      const available = availableForReturn(item,workflowDraft.pharmacy,state.requests);
+      const duplicate = workflowDraft.lines.some((other,i)=>i!==index && other.product===line.product && other.batch===option.value);
+      option.textContent = `${option.value} · المتاح ${available}`;
+      option.disabled = duplicate || (available===0 && !option.selected);
+    }
+  });
+  updateReturnValidation();
+}
+
+function newCloudNonce() {
+  return globalThis.crypto.randomUUID();
+}
+
+async function submitCloudReturn() {
+  workflowDraft.remoteId ||= newCloudNonce();
+  const response = await cloudWorkflow.client.submit({
+    nonce:workflowDraft.remoteId, pharmacy:workflowDraft.pharmacy, type:workflowDraft.type,
+    note:workflowDraft.note, lines:workflowDraft.lines.map(line=>({...line})),
+  });
+  return response.data;
+}
+
+let pendingCloudDecision = false;
+async function decideCloudReturn(snapshot,target,reason) {
+  if (pendingCloudDecision) return;
+  pendingCloudDecision = true;
+  try {
+    await cloudWorkflow.client.decide({
+      id:snapshot.order.id, revision:snapshot.order.revision, target, reason,
+      ...(target === 0 ? {lines:snapshot.lines} : {}),
+    });
+    modal.close();
+    drawer.close();
+    notify(`تم تحديث حالة الطلب في Firebase.`);
+  } catch (issue) {
+    notify(cloudErrorMessage(issue));
+  } finally {
+    pendingCloudDecision = false;
+  }
+}
 
 'use strict';
 
@@ -1356,7 +1575,7 @@ const batch = id => batches.find(item => item.id === id);
 const trialActive = () => Boolean(state.trial && Date.now() < state.trial.end);
 const selectedRole = () => roles[state.role];
 const requestLabel = id => `RT-${id}`;
-const currentAccount = () => firebaseSession.profile?.name ?? (state.role === `rep` ? returnRep() : state.role === `supervisor` ? approvalAccount.supervisor : null) ?? selectedRole().label;
+const currentAccount = () => firebaseSession.profile?.name ?? cloudWorkflow.member?.name ?? (state.role === `rep` ? returnRep() : state.role === `supervisor` ? approvalAccount.supervisor : null) ?? selectedRole().label;
 const money = amount => new Intl.NumberFormat(`en-JO`, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
 const tile = (symbol, color = ``) => `<span class="tile ${color}">${icon(symbol)}</span>`;
 const brand = () => `<div class="brand"><span class="brand-mark">${icon(`Cross`)}</span><div><span class="brand-name">دار الدواء</span><small class="brand-sub" lang="en">DAR AL DAWA</small></div></div>`;
@@ -1387,6 +1606,7 @@ function render() {
   }
   const role = selectedRole();
   const profile = firebaseSession.profile;
+  const cloud = cloudWorkflow.member;
   const links = profile ? nav(role.title, profile.role === `rep` ? `builder` : `workspace`, role.icon) : state.role === `rep`
     ? nav(`ادخال مرتجع`, `builder`, `ClipboardPen`) + nav(`مرتجعاتي`, `my-returns`, `ClipboardList`)
     : nav(role.title, `workspace`, role.icon);
@@ -1396,9 +1616,10 @@ function render() {
     <div class="side-bottom">${profile ? `` : `<button class="side-action" data-action="roles">${icon(`PanelsTopLeft`)} تبديل الحساب</button>`}
     <div class="profile"><span class="avatar">${icon(`UserRound`)}</span><div><strong>${escapeHtml(currentAccount())}</strong><small>${profile ? role.label : state.verified.has(state.role) ? `تم تاكيد الهوية في المعاينة` : role.label}</small></div>${iconButton(profile ? `تسجيل الخروج` : `شاشة الدخول`, `login`, `LogOut`)}</div></div>
   </aside><div><header class="topbar"><div class="top-title"><button type="button" class="icon-btn mobile-menu" data-action="menu" aria-controls="side-nav" aria-expanded="false" aria-label="القائمة">${icon(`Menu`)}</button>${icon(`PanelsTopLeft`)}<h2>${title}</h2></div>
-    <div class="top-tools">${profile ? badge(`حساب موثق`) : `${reception()}${trialActive() ? badge(`تجربة محدودة`, `trial-badge`) : badge(`تشغيل مبدئي`, `trial-badge`)}<span class="divider"></span>${iconButton(`تبديل الحساب`, `roles`, `Users`)}`}</div></header>
+    <div class="top-tools">${profile ? badge(`حساب موثق`) : cloud ? badge(`مزامنة Firebase`,`status-6`) : `${reception()}${trialActive() ? badge(`تجربة محدودة`, `trial-badge`) : badge(`تشغيل مبدئي`, `trial-badge`)}<span class="divider"></span>${iconButton(`تبديل الحساب`, `roles`, `Users`)}`}</div></header>
     <main class="page" id="main-content">
-    ${profile ? authenticatedWorkspace(profile) : state.role === `rep` ? (state.page === `builder` ? renderWorkflowBuilder() : state.page === `my-returns` ? renderMyReturns() : workflowHome()) : state.role === `admin` ? adminPage() : queuePage()}
+    ${cloudWorkflow.orderError ? `<div class="notice" role="alert">${cloudWorkflow.orderError}</div>` : ``}
+    ${profile ? authenticatedWorkspace(profile) : cloud && state.role === `admin` ? authenticatedWorkspace(cloud) : state.role === `rep` ? (state.page === `builder` ? renderWorkflowBuilder() : state.page === `my-returns` ? renderMyReturns() : workflowHome()) : state.role === `admin` ? adminPage() : queuePage()}
     </main></div></div>`;
   updateAdminTimer();
 }
@@ -1615,7 +1836,7 @@ function decisionDock(order) {
 }
 
 function openDrawer(id) {
-  const order = state.requests.find(item => item.id === id);
+  const order = state.requests.find(item => String(item.id) === String(id));
   if (!order) return;
   if (order.workflow) { openWorkflowOrder(order); return; }
   const edit = state.role === `rep` && order.status === 5;
@@ -1849,6 +2070,12 @@ const actions = {
   },
   navigate: ({page}) => { state.page = page; render(); window.scrollTo(0,0); },
   menu: (_,control) => { control.setAttribute(`aria-expanded`,String($(`#side-nav`).classList.toggle(`open`))); },
+  'cloud-dialog': () => cloudConnectDialog(),
+  'connect-cloud': connectWorkflowCloud,
+  'copy-cloud-id': async () => {
+    try { await window.navigator.clipboard.writeText(cloudWorkflow.uid); notify(`تم نسخ معرف الجهاز.`); }
+    catch { $(`#cloud-device-id`)?.select(); }
+  },
   login: () => showLogin(),
   'login-mode': ({mode}) => selectLoginMode(mode),
   'login-toggle': () => toggleLoginMenu(!loginMenu.open),
@@ -1876,7 +2103,7 @@ const actions = {
     refreshBuilder();
   },
   'submit-draft': submitDraft,
-  'open-request': ({id}) => openDrawer(Number(id)),
+  'open-request': ({id}) => openDrawer(id),
   'close-drawer': () => drawer.close(),
   'close-modal': () => modal.close(),
   resubmit: () => {
