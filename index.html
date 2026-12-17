@@ -56,8 +56,8 @@ dialog{border:0;color:var(--ink);box-shadow:0 24px 48px #0b3b3250}dialog::backdr
 .batch-meter-summary{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--pine)}.batch-meter-summary bdi{font:800 18px Cairo,Tahoma,sans-serif}
 .login-mode-switch{margin-top:14px;padding-top:13px;border-top:1px solid #e9f0ec}.login-mode-switch .btn{width:100%}.login-form .field+.field{margin-top:3px}.login-error{margin:4px 0;background:#fff4eb}
 .return-home .actions .card-heading{flex:1;min-width:215px}.return-autocomplete .search-options{z-index:9}.return-autocomplete .option[aria-selected=true]{background:var(--sage);box-shadow:inset 0 0 0 1px #639585}
-.return-line-fields{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(125px,1fr) minmax(78px,.4fr);gap:9px}.return-line-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.return-available{display:inline-block;background:#e8f4ee;color:var(--teal);padding:2px 7px;border-radius:6px;font-weight:700;font-size:11px}
-@media(max-width:610px){.return-line-fields{grid-template-columns:minmax(0,1fr) minmax(74px,.55fr)}.return-line-fields>.field:first-child{grid-column:1/-1}}
+.return-line-fields{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(110px,1fr) repeat(2,minmax(75px,.5fr));gap:9px}.return-line-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.return-available{display:inline-block;background:#e8f4ee;color:var(--teal);padding:2px 7px;border-radius:6px;font-weight:700;font-size:11px}
+@media(max-width:610px){.return-line-fields{grid-template-columns:minmax(0,1fr) minmax(74px,.55fr)}.return-line-fields>.field:nth-child(-n+2){grid-column:1/-1}}
 
 </style>
 </head>
@@ -876,7 +876,7 @@ function readWorkflowOrders() {
 }
 
 function syncWorkflowOrders(orders = readWorkflowOrders()) {
-  state.requests = [...state.requests.filter(order => !order.workflow), ...orders];
+  state.requests = [...orders];
 }
 
 function changeWorkflowLedger(change) {
@@ -928,12 +928,28 @@ function availableForReturn(record, code, orders, except = null) {
   return Math.max(0, Math.floor(salesBatchBalance(record) - reservedQuantity(orders, code, key, except)));
 }
 
+function splitValid(line) {
+  return Number.isSafeInteger(line.paid) && line.paid>=0 && Number.isSafeInteger(line.bonus) && line.bonus>=0
+    && line.quantity===line.paid+line.bonus && line.quantity>0;
+}
+function blankReturnLine() { return {product:``,batch:``,paid:1,bonus:0,quantity:1}; }
+function setReturnPart(line,part,value) {
+  line[part]=value.trim()===``?null:Number(value);
+  line.quantity=Number.isSafeInteger(line.paid)&&Number.isSafeInteger(line.bonus)?line.paid+line.bonus:0;
+}
+function quantityInputs(line,index,max,editing=false,locked=false) {
+  const attr=editing?`data-return-edit="${index}"`:`data-return-quantity data-index="${index}"`;
+  return [ [`الكمية`,`paid`], [`البونص`,`bonus`] ].map(([label,part])=>{
+    const other=part===`paid`?line.bonus:line.paid;
+    return field(label,`<input type="number" min="0" max="${Math.max(0,max-(other??0))}" step="1" inputmode="numeric" ${attr} data-return-part="${part}" value="${line[part]??``}" ${locked?`disabled`:``}>`);
+  }).join(``);
+}
 function workflowError(line, rep, code, orders, except = null) {
   if (!line.product || !line.batch) return `اختر الصنف والباتش.`;
   const item = recordsForReturn(rep, code).get(returnRecordKey(line.product,line.batch));
   if (!item) return `هذا الباتش غير مسجل لهذه الصيدلية.`;
   const limit = availableForReturn(item,code,orders,except);
-  if (!Number.isSafeInteger(line.quantity) || line.quantity < 1) return `ادخل كمية صحيحة اكبر من صفر.`;
+  if (!splitValid(line)) return `ادخل كمية وبونص صحيحين، والمجموع اكبر من صفر.`;
   if (line.quantity > limit) return `الكمية المطلوبة تتجاوز الرصيد المتاح (${limit}).`;
   return ``;
 }
@@ -958,8 +974,7 @@ function currentApproval(order) {
   switch (order.status) {
     case 0: case 4: return `رئيس قسم الطلبيات`;
     case 1: return order.supervisor || `المشرف`;
-    case 2: return `مدير السوق`;
-    case 3: return `المالية`;
+    case 2: case 3: return `مدير السوق`;
     case 5: return order.rep;
     default: return `—`;
   }
@@ -1035,7 +1050,7 @@ function returnLineStatus(line, index) {
   if (!item) return ``;
   const available = availableForReturn(item,workflowDraft.pharmacy,state.requests);
   const error = workflowError(line,returnRep(),workflowDraft.pharmacy,state.requests);
-  return `<span class="return-available">المتاح ${salesQuantity.format(available)}</span>${error ? `<span class="error-text">${error}</span>` : ``}`;
+  return `<span class="return-available">المتاح الاجمالي ${salesQuantity.format(available)} · المطلوب ${line.quantity||0}</span>${error ? `<span class="error-text">${error}</span>` : ``}`;
 }
 
 function renderReturnLine(line, index) {
@@ -1052,7 +1067,7 @@ function renderReturnLine(line, index) {
       const duplicate = workflowDraft.lines.some((other, i) => i !== index && other.product === item.product && other.batch === item.batch);
       return `<option value="${escapeHtml(item.batch)}" ${item.batch === line.batch ? `selected` : ``} ${duplicate || (count === 0 && item.batch !== line.batch) ? `disabled` : ``}>${escapeHtml(item.batch)} · المتاح ${count}</option>`;
     }).join(``)}</select>`)}
-    ${field(`الكمية`,`<input type="number" inputmode="numeric" min="1" max="${max}" step="1" data-return-quantity data-index="${index}" value="${line.quantity || ``}" aria-describedby="return-line-status-${index}" ${known ? `` : `disabled`}>`)}
+    ${quantityInputs(line,index,max,false,!known)}
     </div><div class="return-line-status" id="return-line-status-${index}" role="status">${returnLineStatus(line,index)}</div></div>`;
 }
 
@@ -1090,7 +1105,7 @@ function pickWorkflowOption(control) {
     if (!repLocations().has(control.dataset.value)) return;
     if (workflowDraft.pharmacy !== control.dataset.value) {
       workflowDraft.pharmacy = control.dataset.value;
-      workflowDraft.lines = [{product:``,batch:``,quantity:1}];
+      workflowDraft.lines = [blankReturnLine()];
       workflowDraft.receipt = null;
       workflowDraft.remoteId = null;
       selectCloudBalance(workflowDraft.pharmacy);
@@ -1103,7 +1118,7 @@ function pickWorkflowOption(control) {
   const line = workflowDraft.lines[index];
   const product = control.dataset.value;
   if (!line || !Array.from(recordsForReturn(returnRep(),workflowDraft.pharmacy).values()).some(item=>item.product===product)) return;
-  if (line.product !== product) Object.assign(line,{product,batch:``,quantity:1});
+  if (line.product !== product) Object.assign(line,blankReturnLine(),{product});
   render();
   $(`[data-return-batch][data-index="${index}"]`)?.focus();
 }
@@ -1149,33 +1164,92 @@ function pendingReturnSearch() {
 
 function canReadWorkflow(order) {
   if (state.role === `rep`) return order.rep === returnRep();
-  if (state.role === `supervisor`) return Boolean(approvalAccount.supervisor && order.supervisor === approvalAccount.supervisor && [1,2,3,6].includes(order.status));
-  if (state.role === `head`) return [0,4].includes(order.status);
-  if (state.role === `manager`) return order.status === 2;
-  if (state.role === `finance`) return [3,6].includes(order.status);
-  return false;
+  if (state.role === `supervisor`) return Boolean(approvalAccount.supervisor && order.supervisor === approvalAccount.supervisor);
+  return [`head`,`manager`,`finance`].includes(state.role);
 }
-
 function workflowTargets(order) {
   if (!canReadWorkflow(order)) return [];
-  if (state.role === `head`) return order.supervisor ? [1,5,7] : [5,7];
+  if (state.role === `head` && [0,4].includes(order.status)) return order.supervisor ? [1,5,7] : [5,7];
   if (state.role === `supervisor` && order.status === 1) return [2,4];
-  if (state.role === `manager`) return [3,4];
-  if (state.role === `finance` && order.status === 3) return [6];
+  if (state.role === `manager` && [2,3].includes(order.status)) return [6,4];
   if (state.role === `rep` && order.status === 5) return [0];
   return [];
 }
-
+function canEditWorkflowQuantities(order) {
+  return canReadWorkflow(order) && ((state.role===`head` && [0,4].includes(order.status)) ||
+    (state.role===`supervisor` && order.status===1) || (state.role===`manager` && [2,3].includes(order.status)));
+}
+function canAllocateLegacy(order) {
+  return state.role===`manager` && order.status===6 && order.lines.some(line=>!splitValid(line));
+}
+function sameLine(a,b) { return a.product===b.product && a.batch===b.batch && a.quantity===b.quantity && a.paid===b.paid && a.bonus===b.bonus; }
+function editChanged(snapshot=openRequest) {
+  return snapshot && snapshot.lines.some((line,i)=>!sameLine(line,snapshot.order.lines[i]));
+}
+function lineEditMaximum(order,line,index) {
+  if(canAllocateLegacy(order)) return order.lines[index].quantity;
+  const key=returnRecordKey(line.product,line.batch), prior=order.lines[index].quantity;
+  if(cloudWorkflow.member) {
+    if(cloudWorkflow.balanceCode!==order.pharmacy || !cloudWorkflow.balanceReady) return 0;
+    const cap=cloudWorkflow.capacity?.get(key);
+    if(!Number.isInteger(cap)) return 0;
+    return Math.max(prior,cap-(cloudWorkflow.balance.get(key)??0)+prior);
+  }
+  const record=recordsForReturn(order.rep,order.pharmacy).get(key);
+  return record?availableForReturn(record,order.pharmacy,state.requests,order.id):0;
+}
 function workflowEditError(order, lines, orders) {
-  if (salesScope.status !== `ready`) return `بيانات المبيعات غير جاهزة.`;
-  if (cloudWorkflow.member && (cloudWorkflow.balanceCode !== order.pharmacy || !cloudWorkflow.balanceReady)) return `جاري التحقق من الرصيد المشترك.`;
-  return lines.map(line=>workflowError(line,order.rep,order.pharmacy,orders,order.id)).find(Boolean) || ``;
+  const legacy=canAllocateLegacy(order);
+  if(!legacy && cloudWorkflow.member && (cloudWorkflow.balanceCode!==order.pharmacy || !cloudWorkflow.balanceReady)) return `جاري التحقق من الرصيد المشترك.`;
+  if(!legacy && !cloudWorkflow.member && salesScope.status!==`ready`) return `بيانات المبيعات غير جاهزة.`;
+  for(let i=0;i<lines.length;i++) {
+    const line=lines[i], old=order.lines[i];
+    if(!splitValid(line)) return `ادخل الكمية والبونص لكل باتش، والمجموع اكبر من صفر.`;
+    if(legacy && (line.quantity!==old.quantity || (splitValid(old)&&!sameLine(line,old)))) return `يجب الحفاظ على اجمالي الكمية المعتمدة لكل باتش دون تغيير.`;
+    if(!legacy && line.quantity>lineEditMaximum(order,line,i)) return `الكمية والبونص يتجاوزان الرصيد المتاح للباتش ${line.batch}.`;
+  }
+  return ``;
+}
+function refreshWorkflowEditControls() {
+  if(!openRequest?.order.workflow) return;
+  const error=workflowEditError(openRequest.order,openRequest.lines,state.requests);
+  const changed=editChanged();
+  const save=$(`#workflow-save-quantities`), resubmit=$(`#workflow-resubmit`), status=$(`#workflow-edit-error`);
+  if(save) save.disabled=Boolean(error)||!changed;
+  if(resubmit) resubmit.disabled=Boolean(error);
+  if(status) status.textContent=error||(changed&&save?`احفظ توزيع الكميات قبل اتخاذ القرار.`:``);
+  for(const button of document.querySelectorAll?.(`[data-workflow-decision]`)??[]) button.disabled=Boolean(changed);
+  openRequest.lines.forEach((line,i)=>{
+    const max=lineEditMaximum(openRequest.order,line,i);
+    for(const part of [`paid`,`bonus`]) {
+      const input=$(`[data-return-edit="${i}"][data-return-part="${part}"]`);
+      if(input) input.max=Math.max(0,max-(line[part===`paid`?`bonus`:`paid`]??0));
+    }
+    const hint=$(`#workflow-line-max-${i}`);
+    if(hint) hint.textContent=`المجموع ${line.quantity||0} · الحد الاجمالي ${max}`;
+  });
+}
+async function saveWorkflowQuantities() {
+  const snapshot=openRequest;
+  if(!snapshot?.order.workflow || !(canEditWorkflowQuantities(snapshot.order)||canAllocateLegacy(snapshot.order)) || !editChanged(snapshot)) return;
+  const issue=workflowEditError(snapshot.order,snapshot.lines,state.requests);
+  if(issue) { notify(issue); return; }
+  if(cloudWorkflow.member) return decideCloudReturn(snapshot,snapshot.order.status,snapshot.order.reason??``,true,canAllocateLegacy(snapshot.order));
+  try {
+    await changeWorkflowLedger(orders=>{
+      const order=orders.find(o=>o.id===snapshot.order.id);
+      if(!order || order.status!==snapshot.status || !(canEditWorkflowQuantities(order)||canAllocateLegacy(order))) throw new Error(`تغيرت حالة الطلب. افتحه مجددا.`);
+      order.lines=snapshot.lines.map(line=>({...line}));
+    });
+    drawer.close();render();notify(`تم حفظ توزيع الكميات.`);
+  } catch(e) { notify(e.message); }
 }
 
 async function commitWorkflowDecision(target, reason = ``) {
   if (!openRequest?.order.workflow) return;
   const snapshot = openRequest;
   if (!workflowTargets(snapshot.order).includes(target)) return;
+  if (canEditWorkflowQuantities(snapshot.order) && editChanged(snapshot)) {notify(`احفظ الكميات قبل اتخاذ القرار.`);return;}
   if ([4,5,7].includes(target) && (!reason.trim() || reason.length > 500)) return;
   if (cloudWorkflow.member) return decideCloudReturn(snapshot,target,reason);
   try {
@@ -1202,40 +1276,41 @@ async function commitWorkflowDecision(target, reason = ``) {
   }
 }
 
-function renderWorkflowEdit(order, line, index) {
-  const item = recordsForReturn(order.rep,order.pharmacy).get(returnRecordKey(line.product,line.batch));
-  const available = item ? availableForReturn(item,order.pharmacy,state.requests,order.id) : 0;
+function renderWorkflowEdit(order,line,index) {
+  const max=lineEditMaximum(order,line,index), locked=canAllocateLegacy(order)&&splitValid(order.lines[index]);
   return `<div class="sub-card"><h3>${escapeHtml(line.product)} · <bdi>${escapeHtml(line.batch)}</bdi></h3>
-    ${field(`تعديل الكمية · المتاح ${available}`,`<input type="number" min="1" max="${available}" step="1" inputmode="numeric" data-return-edit="${index}" value="${line.quantity}">`)}</div>`;
+    <div class="two-fields">${quantityInputs(line,index,max,true,locked)}</div>
+    <small id="workflow-line-max-${index}">المجموع ${line.quantity||0} · الحد الاجمالي ${max}</small>
+    ${!splitValid(order.lines[index])?`<small>الكمية السابقة غير موزعة: ${order.lines[index].quantity}</small>`:``}</div>`;
 }
-
 function workflowDecisionDock(order) {
-  const allowed = workflowTargets(order);
-  if (allowed.includes(0)) return `<div class="actions">${button(`اعادة الارسال`,`decision`,`primary`,`Send`,`id="workflow-resubmit" data-target="0" ${workflowEditError(order,openRequest.lines,state.requests) ? `disabled` : ``}`)}<small id="workflow-edit-error" role="status">${escapeHtml(workflowEditError(order,openRequest.lines,state.requests))}</small></div>`;
-  const labels = {
-    1: [`تحويل للمشرف`,`primary`,`ArrowLeft`], 2: [`اعتماد وتحويل لمدير السوق`,`primary`,`Check`],
-    3: [`اعتماد وتحويل للمالية`,`primary`,`Check`], 4: [`اعادة لرئيس الطلبيات`,`warning`,`RotateCcw`],
-    5: [`اعادة للمندوب`,`warning`,`RotateCcw`], 6: [`اعتماد الكميات`,`gold-btn`,`Check`],
-    7: [`رفض الطلب`,`danger`,`X`],
+  const allowed=workflowTargets(order);
+  if(allowed.includes(0)) return `<div class="actions">${button(`اعادة الارسال`,`decision`,`primary`,`Send`,`id="workflow-resubmit" data-target="0" ${workflowEditError(order,openRequest.lines,state.requests)?`disabled`:``}`)}<small id="workflow-edit-error" role="status">${escapeHtml(workflowEditError(order,openRequest.lines,state.requests))}</small></div>`;
+  const edit=canEditWorkflowQuantities(order)||canAllocateLegacy(order);
+  const issue=edit?workflowEditError(order,openRequest.lines,state.requests):``;
+  const editor=edit?`<div class="actions">${button(canAllocateLegacy(order)?`حفظ توزيع الكمية والبونص`:`حفظ الكميات والبونص`,`save-workflow-quantities`,`secondary`,`Check`,`id="workflow-save-quantities" disabled`)}<small id="workflow-edit-error" role="status">${escapeHtml(issue)}</small></div>`:``;
+  const labels={
+    1:[`تحويل للمشرف`,`primary`,`ArrowLeft`],2:[`اعتماد وتحويل لمدير السوق`,`primary`,`Check`],
+    4:[`اعادة لرئيس الطلبيات`,`warning`,`RotateCcw`],5:[`اعادة للمندوب`,`warning`,`RotateCcw`],
+    6:[`اعتماد نهائي`,`gold-btn`,`Check`],7:[`رفض الطلب`,`danger`,`X`],
   };
-  const assignment = state.role === `head` && !order.supervisor ? `<small>لا يوجد مشرف محدد لهذا المندوب في ملف الربط.</small>` : ``;
-  return allowed.length ? `<div class="actions">${allowed.map(target=>button(labels[target][0],`decision`,labels[target][1],labels[target][2],`data-target="${target}"`)).join(``)}${assignment}</div>` : `<small>عرض الطلب للقراءة.</small>`;
+  return editor+(allowed.length?`<div class="actions">${allowed.map(target=>button(labels[target][0],`decision`,labels[target][1],labels[target][2],`data-workflow-decision data-target="${target}"`)).join(``)}</div>`:(!edit?`<small>عرض الطلب للقراءة فقط.</small>`:``));
 }
-
 function openWorkflowOrder(order) {
-  if (!canReadWorkflow(order)) return;
-  const edit = state.role === `rep` && order.status === 5;
-  openRequest = {order,status:order.status,lines:order.lines.map(line=>({...line}))};
-  if (edit) selectCloudBalance(order.pharmacy);
+  if(!canReadWorkflow(order)) return;
+  const edit=(state.role===`rep`&&order.status===5)||canEditWorkflowQuantities(order)||canAllocateLegacy(order);
+  openRequest={order,status:order.status,lines:order.lines.map(line=>({...line}))};
+  if(edit && !canAllocateLegacy(order)) selectCloudBalance(order.pharmacy,order.rep);
   drawer.innerHTML = `<header class="dialog-header"><div><h2 id="drawer-title">طلب المرتجع <bdi>${requestLabel(order.id)}</bdi></h2><small>${escapeHtml(workflowTicket(order))}</small></div>${iconButton(`اغلاق التفاصيل`,`close-drawer`,`X`)}</header>
     <div class="dialog-body"><div class="actions spread">${statusBadge(order.status)}<small>عند مين: ${escapeHtml(currentApproval(order))}</small></div>${progressTracker(order)}
     <div class="two-fields"><div><small>المندوب</small><div>${escapeHtml(order.rep)}</div></div><div><small>المشرف</small><div>${escapeHtml(order.supervisor || `غير محدد`)}</div></div></div>
     ${order.reason ? `<p class="reason">${escapeHtml(order.reason)}</p>` : ``}
     ${order.note ? `<div class="sub-card"><strong>ملاحظة المندوب</strong><p>${escapeHtml(order.note)}</p></div>` : ``}
     <h3>اصناف المرتجع</h3>${edit ? openRequest.lines.map((line,index)=>renderWorkflowEdit(order,line,index)).join(``)
-      : table([`الصنف`,`الباتش`,`الكمية`],order.lines.map(line=>[escapeHtml(line.product),`<bdi>${escapeHtml(line.batch)}</bdi>`,line.quantity]))}</div>
+      : table([`الصنف`,`الباتش`,`الكمية`,`البونص`,`المجموع`],order.lines.map(line=>[escapeHtml(line.product),`<bdi>${escapeHtml(line.batch)}</bdi>`,splitValid(line)?line.paid:`غير موزعة`,splitValid(line)?line.bonus:`—`,line.quantity]))}</div>
     <footer class="decision">${workflowDecisionDock(order)}</footer>`;
   drawer.showModal();
+  if(edit) refreshWorkflowEditControls();
 }
 
 document.addEventListener(`input`, event => {
@@ -1248,17 +1323,22 @@ document.addEventListener(`input`, event => {
     const index = Number(input.dataset.index);
     const line = workflowDraft.lines[index];
     if (!line) return;
-    line.quantity = Number(input.value);
+    setReturnPart(line,input.dataset.returnPart,input.value);
+    const record=recordsForReturn(returnRep(),workflowDraft.pharmacy).get(returnRecordKey(line.product,line.batch));
+    const max=record?availableForReturn(record,workflowDraft.pharmacy,state.requests):0;
+    for(const part of [`paid`,`bonus`]) {
+      const field=$(`[data-return-quantity][data-index="${index}"][data-return-part="${part}"]`);
+      if(field) field.max=Math.max(0,max-(line[part===`paid`?`bonus`:`paid`]??0));
+    }
     $(`#return-line-status-${index}`).innerHTML = returnLineStatus(line,index);
     input.setAttribute(`aria-invalid`,String(Boolean(workflowError(line,returnRep(),workflowDraft.pharmacy,state.requests))));
     updateReturnValidation();
   }
   if (input.hasAttribute?.(`data-return-edit`) && openRequest?.order.workflow) {
     const index = Number(input.dataset.returnEdit);
-    openRequest.lines[index].quantity = Number(input.value);
-    const error = workflowEditError(openRequest.order,openRequest.lines,state.requests);
-    $(`#workflow-resubmit`).disabled = Boolean(error);
-    $(`#workflow-edit-error`).textContent = error;
+    const line=openRequest.lines[index];
+    if(line) setReturnPart(line,input.dataset.returnPart,input.value);
+    refreshWorkflowEditControls();
   }
   if (input.id === `return-note`) workflowDraft.note = input.value;
 });
@@ -1340,6 +1420,12 @@ async function cloudReturnsClient() {
   const fail = message => { throw new Error(message); };
   const timestamp = () => f.serverTimestamp();
   const keyFor = line => returnRecordKey(line.product,line.batch);
+  const splitValid = line => Number.isSafeInteger(line.paid)&&line.paid>=0&&Number.isSafeInteger(line.bonus)&&line.bonus>=0&&line.quantity===line.paid+line.bonus&&line.quantity>0;
+  const exactLine = ({product,batch,quantity,paid,bonus}) => {
+    const line={product,batch,quantity,paid,bonus};
+    if(!splitValid(line)) fail(`ادخل الكمية والبونص بشكل صحيح.`);
+    return line;
+  };
   const event = (status,at) => ({status,at,name:actor().name,role:actor().role});
   function reserve(stock, previous, next, id, revision) {
     const used = {...stock.used};
@@ -1378,14 +1464,14 @@ async function cloudReturnsClient() {
     },
     async submit(data) {
       const id=auth.currentUser.uid+`_`+data.nonce;
-      const lines=data.lines.map(({product,batch,quantity})=>({product,batch,quantity}));
+      const lines=data.lines.map(exactLine);
       if (!lines.length || lines.length>10) fail(`الحد الاعلى 10 باتشات في الطلب الواحد.`);
       const keys=lines.map(keyFor);
       if (new Set(keys).size!==keys.length) fail(`لا تكرر نفس الصنف والباتش.`);
       return {data:await f.runTransaction(db,async tx=>{
         const order=await tx.get(orderRef(id));
         if(order.exists()) {
-          if(order.data().pharmacy!==data.pharmacy || order.data().type!==data.type || order.data().note!==data.note || JSON.stringify(order.data().lines)!==JSON.stringify(lines)) fail(`هذا الطلب مسجل مسبقا ببيانات مختلفة.`);
+          if(order.data().pharmacy!==data.pharmacy || order.data().type!==data.type || order.data().note!==data.note || (order.data().lines.length!==lines.length || lines.some((line,i)=>['product','batch','quantity','paid','bonus'].some(key=>line[key]!==order.data().lines[i][key])))) fail(`هذا الطلب مسجل مسبقا ببيانات مختلفة.`);
           return {id,revision:order.data().revision};
         }
         const snap=await tx.get(stockRef(data.pharmacy)), stock=snap.data();
@@ -1402,15 +1488,28 @@ async function cloudReturnsClient() {
       return {data:await f.runTransaction(db,async tx=>{
         const snap=await tx.get(orderRef(data.id)), order=snap.data();
         if(!order || order.revision!==data.revision) fail(`تغيرت حالة الطلب. افتحه مرة ثانية.`);
-        const target=data.target, revision=order.revision+1, at=Date.now();
-        const lines=target===0?data.lines.map(({product,batch,quantity})=>({product,batch,quantity})):order.lines;
-        if(target===0 || target===7) {
+        const member=actor();
+        const editing=data.editOnly===true, allocating=editing&&data.allocationOnly===true;
+        const target=editing?order.status:data.target, revision=order.revision+1, at=Date.now();
+        const head=member.role===`head` && [0,4].includes(order.status);
+        const supervisor=member.role===`supervisor` && order.supervisor===member.supervisor && order.status===1;
+        const manager=member.role===`manager` && [2,3].includes(order.status);
+        const rep=member.role===`rep` && order.rep===member.representative && order.status===5;
+        const legacyManager=member.role===`manager`&&order.status===6&&order.lines.some(line=>!splitValid(line));
+        if (editing ? (allocating?!legacyManager:!(head||supervisor||manager)) : !((head&&[1,5,7].includes(target)&& (target!==1||order.supervisor)) || (supervisor&&[2,4].includes(target)) || (manager&&[4,6].includes(target)) || (rep&&target===0))) fail(`هذا الاجراء غير متاح لصلاحيتك او لحالة الطلب.`);
+        const lines=editing||target===0?data.lines.map(exactLine):order.lines;
+        if (editing || target===0) {
+          if(lines.length!==order.lines.length || lines.some((line,i)=>keyFor(line)!==keyFor(order.lines[i]) || !Number.isSafeInteger(line.quantity) || line.quantity<1)) fail(`يسمح بتعديل الكميات فقط.`);
+          if(allocating && lines.some((line,i)=>line.quantity!==order.lines[i].quantity || (splitValid(order.lines[i])&&(line.paid!==order.lines[i].paid || line.bonus!==order.lines[i].bonus)))) fail(`لا يجوز تعديل اجمالي كمية معتمدة او توزيع محفوظ مسبقا.`);
+          if(editing && lines.every((line,i)=>line.quantity===order.lines[i].quantity&&line.paid===order.lines[i].paid&&line.bonus===order.lines[i].bonus)) fail(`لم تتغير الكميات او توزيعها.`);
+        }
+        if(!allocating && (editing || target===0 || target===7)) {
           const stock=(await tx.get(stockRef(order.pharmacy))).data();
           if(!stock) fail(`رصيد الصيدلية غير مهيأ.`);
           const proposed=target===7?lines.map(line=>({...line,quantity:0})):lines;
           tx.update(stockRef(order.pharmacy),reserve(stock,order.lines,proposed,order.id,revision));
         }
-        tx.update(orderRef(order.id),{status:target,reason:data.reason,lines,revision,updatedAt:at,history:[...order.history,event(target,at)],committedAt:timestamp()});
+        tx.update(orderRef(order.id),{status:target,reason:editing?order.reason:data.reason,lines,revision,updatedAt:at,history:[...order.history,event(target,at)],committedAt:timestamp()});
         return {id:order.id,revision};
       })};
     }
@@ -1505,11 +1604,9 @@ function disconnectWorkflowCloud() {
 
 function cloudOrderConstraint(member, firestore) {
   switch (member.role) {
-    case `rep`: return firestore.where(`rep`,`==`,member.representative);
-    case `supervisor`: return firestore.where(`supervisor`,`==`,member.supervisor);
-    case `head`: return firestore.where(`status`,`in`,[0,4]);
-    case `manager`: return firestore.where(`status`,`==`,2);
-    case `finance`: return firestore.where(`status`,`in`,[3,6]);
+    case `rep`: return [firestore.where(`rep`,`==`,member.representative)];
+    case `supervisor`: return [firestore.where(`supervisor`,`==`,member.supervisor)];
+    case `head`: case `manager`: case `finance`: return [];
     default: return null;
   }
 }
@@ -1519,7 +1616,7 @@ function watchCloudOrders() {
   const { db, firestore } = cloudWorkflow.client;
   const constraint = cloudOrderConstraint(member,firestore);
   if (!constraint) return;
-  const orders = firestore.query(firestore.collection(db,`returnSparkOrders`),constraint);
+  const orders = firestore.query(firestore.collection(db,`returnSparkOrders`),...constraint);
   cloudWorkflow.unsubscribeOrders = firestore.onSnapshot(orders,snapshot=>{
     if (cloudWorkflow.member !== member) return;
     cloudWorkflow.orderError = ``;
@@ -1532,21 +1629,21 @@ function watchCloudOrders() {
   });
 }
 
-function selectCloudBalance(code) {
-  if (!cloudWorkflow.member || cloudWorkflow.member.role !== `rep` || cloudWorkflow.balanceCode === code) return;
+function selectCloudBalance(code, expectedRep=cloudWorkflow.member?.representative) {
+  if (!cloudWorkflow.member || ![`rep`,`head`,`supervisor`,`manager`].includes(cloudWorkflow.member.role) || cloudWorkflow.balanceCode === code) return;
   cloudWorkflow.unsubscribeBalance?.();
   cloudWorkflow.balanceCode = code;
   cloudWorkflow.balance = new Map();
   cloudWorkflow.balanceReady = false;
   const { db, firestore } = cloudWorkflow.client;
-  const rep = cloudWorkflow.member.representative;
+  const member = cloudWorkflow.member;
   const balances = firestore.doc(db,`returnSparkStock`,code);
   cloudWorkflow.unsubscribeBalance = firestore.onSnapshot(balances,{includeMetadataChanges:true},snapshot=>{
-    if (cloudWorkflow.balanceCode !== code || cloudWorkflow.member?.representative !== rep) return;
+    if (cloudWorkflow.balanceCode !== code || cloudWorkflow.member !== member) return;
     const stock=snapshot.data();
     cloudWorkflow.balance = new Map(Object.entries(stock?.used ?? {}));
     cloudWorkflow.capacity = new Map(Object.entries(stock?.items ?? {}).map(([key,item])=>[key,item.capacity]));
-    cloudWorkflow.balanceReady = snapshot.exists() && stock.rep===rep && !snapshot.metadata.fromCache;
+    cloudWorkflow.balanceReady = snapshot.exists() && stock.rep===expectedRep && !snapshot.metadata.fromCache;
     refreshCloudBalanceFields();
   },issue=>{
     cloudWorkflow.balanceReady = false;
@@ -1556,17 +1653,8 @@ function selectCloudBalance(code) {
 }
 
 function refreshCloudBalanceFields() {
-  if (drawer.open && openRequest?.order.status === 5 && cloudWorkflow.member?.role === `rep`) {
-    const issue = workflowEditError(openRequest.order,openRequest.lines,state.requests);
-    const submit = $(`#workflow-resubmit`);
-    if (submit) submit.disabled = Boolean(issue);
-    const status = $(`#workflow-edit-error`);
-    if (status) status.textContent = issue;
-    openRequest.lines.forEach((line,index)=>{
-      const item = recordsForReturn(openRequest.order.rep,openRequest.order.pharmacy).get(returnRecordKey(line.product,line.batch));
-      const input = $(`[data-return-edit="${index}"]`);
-      if (item && input) input.max = availableForReturn(item,openRequest.order.pharmacy,state.requests,openRequest.order.id);
-    });
+  if (drawer.open && openRequest?.order.workflow && (canEditWorkflowQuantities(openRequest.order) || (state.role===`rep` && openRequest.order.status===5))) {
+    refreshWorkflowEditControls();
   }
   if (state.screen !== `app` || state.role !== `rep` || state.page !== `builder`) return;
   const syncState = $(`#cloud-balance-state`);
@@ -1574,9 +1662,12 @@ function refreshCloudBalanceFields() {
   workflowDraft.lines.forEach((line,index)=>{
     const status = $(`#return-line-status-${index}`);
     if (status) status.innerHTML = returnLineStatus(line,index);
-    const input = $(`[data-return-quantity][data-index="${index}"]`);
     const record = recordsForReturn(returnRep(),workflowDraft.pharmacy).get(returnRecordKey(line.product,line.batch));
-    if (input && record) input.max = availableForReturn(record,workflowDraft.pharmacy,state.requests);
+    const max=record?availableForReturn(record,workflowDraft.pharmacy,state.requests):0;
+    for(const part of [`paid`,`bonus`]) {
+      const input=$(`[data-return-quantity][data-index="${index}"][data-return-part="${part}"]`);
+      if(input) input.max=Math.max(0,max-(line[part===`paid`?`bonus`:`paid`]??0));
+    }
     const select = $(`[data-return-batch][data-index="${index}"]`);
     if (!select) return;
     for (const option of select.options) {
@@ -1606,17 +1697,17 @@ async function submitCloudReturn() {
 }
 
 let pendingCloudDecision = false;
-async function decideCloudReturn(snapshot,target,reason) {
+async function decideCloudReturn(snapshot,target,reason,editOnly=false,allocationOnly=false) {
   if (pendingCloudDecision) return;
   pendingCloudDecision = true;
   try {
     await cloudWorkflow.client.decide({
       id:snapshot.order.id, revision:snapshot.order.revision, target, reason,
-      ...(target === 0 ? {lines:snapshot.lines} : {}),
+      ...(editOnly || target === 0 ? {lines:snapshot.lines} : {}), editOnly,allocationOnly,
     });
     modal.close();
     drawer.close();
-    notify(`تم تحديث حالة الطلب في Firebase.`);
+    notify(allocationOnly?`تم حفظ توزيع الكمية والبونص دون تغيير الحجز.`:editOnly ? `تم حفظ الكميات وتحديث الحجز.` : `تم تحديث حالة الطلب في Firebase.`);
   } catch (issue) {
     notify(cloudErrorMessage(issue));
   } finally {
@@ -1630,16 +1721,16 @@ const roles = {
   rep: { label: `المندوب`, title: `مساحة المندوب`, icon: `ClipboardPen`, description: `ابحث عن صيدلية، تحقق من رصيد الباتش، وتابع طلباتك من مكان واحد.` },
   head: { label: `رئيس قسم الطلبيات`, title: `مراجعة الطلبيات`, icon: `Inbox`, description: `راجع طلبات المرتجعات وحولها للمشرف أو اعدها للمندوب للتعديل.` },
   supervisor: { label: `المشرف`, title: `متابعة الفريق`, icon: `Users`, description: `راجع طلبات فريقك وتابع تقدمها في مراحل الاعتماد اللاحقة.` },
-  manager: { label: `مدير السوق`, title: `طلبات السوق`, icon: `ChartNoAxesCombined`, description: `راجع السندات المعتمدة من المشرفين وحولها للمراجعة المالية.` },
-  finance: { label: `المالية`, title: `المالية والتصدير`, icon: `Calculator`, description: `راجع كميات طلبات المرتجعات المحولة للمالية.` },
+  manager: { label: `مدير السوق`, title: `طلبات السوق`, icon: `ChartNoAxesCombined`, description: `راجع مرتجعات السوق واعتمدها نهائيا.` },
+  finance: { label: `المالية`, title: `متابعة المرتجعات`, icon: `Calculator`, description: `اطلع على جميع المرتجعات وحالاتها دون تعديل او موافقات.` },
   admin: { label: `مدير النظام`, title: `مركز الادارة`, icon: `Settings`, description: `ادر الحسابات وملفات المبيعات والربط واستقبال طلبات الفرق.` },
 };
 
 const statuses = [
-  `بانتظار رئيس قسم الطلبيات`, `بانتظار المشرف`, `بانتظار مدير السوق`, `بانتظار المالية`,
+  `بانتظار رئيس قسم الطلبيات`, `بانتظار المشرف`, `بانتظار مدير السوق`, `بانتظار اعتماد مدير السوق`,
   `معاد لرئيس قسم الطلبيات`, `معاد للمندوب`, `معتمد`, `مرفوض نهائيا`,
 ];
-const steps = [`المندوب`, `رئيس الطلبيات`, `المشرف`, `مدير السوق`, `المالية`];
+const steps = [`المندوب`, `رئيس الطلبيات`, `المشرف`, `مدير السوق`];
 const pharmacies = [
   { code: `10031`, name: `صيدلية الياسمين - خلدا`, supervisor: `مشرف فريق عمان` },
   { code: `10218`, name: `صيدلية الروابي - تلاع العلي`, supervisor: `مشرف فريق عمان` },
@@ -1651,20 +1742,12 @@ const batches = [
   { id: `B25044`, product: `الصنف التجريبي ج`, purchased: 18, paid: 18, free: 0, held: 0, latest: 4, newerPrice: 3.5, olderPrice: 3, approved: false },
 ];
 const batchCodes = { 10031: [`B24081`, `B25017`, `B25044`], 10218: [`B25017`, `B25044`], 10406: [`B24081`, `B25044`] };
-const sampleStatuses = [5, 5, 0, 4, 1, 2, 3, 6, 7];
 const accountNames = [`مندوب تجريبي`, `رئيس الطلبيات التجريبي`, `مشرف فريق عمان`, `مدير السوق التجريبي`, `حساب المالية التجريبي`, `حساب الادارة المحمي`];
 const state = {
   role: `rep`, screen: `login`, verified: new Set(), tab: 0, page: `builder`, filter: ``, intake: true, trial: null,
   trialResumed: false, uploads: [], selectedFile: null, uploadJob: null, uploadTimer: null, accountScopes: {},
   draft: { pharmacy: ``, type: `بضاعة جيدة`, note: ``, lines: [{ batch: ``, quantity: 1 }] },
-  requests: sampleStatuses.map((status, index) => ({
-    id: 1028 + index, pharmacy: pharmacies[index % pharmacies.length].code, status,
-    lines: [{ batch: batches[index % 2].id, quantity: index % 4 + 1 }],
-    type: index % 2 ? `منتهية الصلاحية` : `بضاعة جيدة`,
-    rep: accountNames[0], team: `عمان`, date: `16-12-2026`,
-    note: index === 1 ? `يرجى مراجعة الكمية المسجلة للباتش.` : ``,
-    reason: status === 5 ? (index ? `يرجى مراجعة الكمية مع الصيدلية.` : `الكمية تحتاج الى مراجعة قبل اعادة الارسال.`) : status === 4 ? `يرجى مراجعة توزيع الكميات.` : status === 7 ? `تم رفض السند في المعاينة.` : ``,
-  })),
+  requests: [],
 };
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -1846,14 +1929,17 @@ function hidePharmacies() {
   input.removeAttribute(`aria-activedescendant`);
 }
 
+function visibleWorkflowOrders() {
+  return state.requests.filter(order => order.workflow && order.rep !== pilotRep && order.pharmacy !== `TEST-PHARMACY-001` && canReadWorkflow(order));
+}
 function queueTabs() {
-  if (state.role === `head`) return [[`الطلبات الجديدة`, rowsFor(0)], [`الطلبات المعادة للمراجعة`, rowsFor(4)]];
-  if (state.role === `supervisor`) {
-    const team = state.requests.filter(order => order.workflow && order.supervisor && order.supervisor === approvalAccount.supervisor);
-    return [[`بانتظار قراري`, team.filter(order => order.status === 1)], [`تحت المتابعة`, team.filter(order => [2, 3, 6].includes(order.status))]];
-  }
-  if (state.role === `manager`) return [[`محولة من المشرفين`, rowsFor(2)]];
-  return [[`المراجعة المالية`, rowsFor(3)], [`الطلبات المعتمدة`, rowsFor(6)]];
+  const orders=visibleWorkflowOrders();
+  const byStatus=(...values)=>orders.filter(order=>values.includes(order.status));
+  if (state.role === `head`) return [[`الطلبات الجديدة`,byStatus(0)],[`المعادة للمراجعة`,byStatus(4)],[`جميع المرتجعات`,orders]];
+  if (state.role === `supervisor`) return [[`بانتظار قراري`,byStatus(1)],[`جميع مرتجعات فريقي`,orders]];
+  if (state.role === `manager`) return [[`بانتظار اعتمادي`,byStatus(2,3)],[`جميع المرتجعات`,orders],[`المعتمدة`,byStatus(6)]];
+  if (state.role === `finance`) return [[`جميع المرتجعات`,orders],[`المعتمدة`,byStatus(6)],[`قيد المعالجة`,orders.filter(o=>![6,7].includes(o.status))]];
+  return [[`جميع المرتجعات`,orders]];
 }
 
 function tabs(labels) {
@@ -1866,7 +1952,8 @@ function table(headers, rows, mobile = true) {
 }
 
 function queueTable() {
-  const orders = queueTabs()[state.tab][1].filter(order => `${requestLabel(order.id)} ${workflowTicket(order)} ${order.rep}`.toLowerCase().includes(state.filter.toLowerCase().trim()));
+  const groups=queueTabs();
+  const orders = (groups[state.tab] ?? groups[0])[1].filter(order => `${requestLabel(order.id)} ${workflowTicket(order)} ${order.rep}`.toLowerCase().includes(state.filter.toLowerCase().trim()));
   return table([`رقم السند`, `الصيدلية`, `المندوب`, `نوع المرتجع`, `الحالة`, `الاجراء`], orders.map(order => [
     `<strong class="num" dir="ltr">${requestLabel(order.id)}</strong>`, escapeHtml(workflowTicket(order)),
     escapeHtml(order.rep), escapeHtml(order.type), statusBadge(order.status),
@@ -1876,17 +1963,18 @@ function queueTable() {
 
 function queuePage() {
   const groups = queueTabs();
-  const group = groups[state.tab];
+  const all=visibleWorkflowOrders();
+  const pending=state.role===`finance`?all.filter(o=>![6,7].includes(o.status)):all.filter(o=>workflowTargets(o).length);
   const role = selectedRole();
   return `${hero(role.title, role.description, role.icon)}
-    <div class="kpis">${kpi(groups[0][0], groups[0][1].length, `Inbox`, `gold`)}${kpi(groups[1]?.[0] ?? `الصيدليات ضمن المعاينة`, groups[1]?.[1].length ?? pharmacies.length, `ClipboardList`, `blue`)}${kpi(`استقبال طلبات الفريق`, state.intake ? `مفتوح` : `مغلق`, `CircleCheck`, ``)}</div>
+    <div class="kpis">${kpi(`جميع المرتجعات`,all.length,`ClipboardList`,`blue`)}${kpi(state.role===`finance`?`قيد المعالجة`:`بانتظار قراري`,pending.length,`Inbox`,`gold`)}${kpi(`المعتمدة`,all.filter(o=>o.status===6).length,`CircleCheck`,``)}</div>
     <section class="card"><header class="card-header">${sectionTitle(`قائمة السندات`, ``, `ClipboardList`)}</header>${tabs(groups.map(([label, orders]) => [label, orders.length]))}
     <div class="card-body"><div class="request-toolbar"><div class="input-wrap">${icon(`Search`)}<input type="search" id="queue-search" aria-label="بحث في السندات" placeholder="ابحث برقم السند او الصيدلية" value="${escapeHtml(state.filter)}"></div>
 </div><div id="queue-table">${queueTable()}</div></div></section>`;
 }
 
 function progressTracker(order) {
-  const position = [1, 2, 3, 4, 1, 0, 5, -1][order.status];
+  const position = [1, 2, 3, 3, 1, 0, 4, -1][order.status];
   return `<div class="stepper" aria-label="مسار الموافقات">${steps.map((label, index) => `<div class="${index < position ? `done` : index === position ? `current` : ``}" ${index === position ? `aria-current="step"` : ``}><span class="step-number">${index < position ? `✓` : index + 1}</span>${label}</div>`).join(``)}</div>`;
 }
 
@@ -1945,8 +2033,8 @@ function decisionDock(order) {
   if (state.role === `rep` && order.status === 5) return `<div class="actions">${button(`اعادة الارسال`, `resubmit`, `primary`, `Send`, `id="resubmit" ${approved && editValid() ? `` : `disabled`}`)}</div>`;
   if (state.role === `head` && [0,4].includes(order.status)) return `<div class="actions">${decision(`تحويل للمشرف`,1,`primary`,`ArrowLeft`)}${decision(`اعادة للمندوب`,5,`warning`,`RotateCcw`)}${decision(`رفض نهائي وتحرير الحجز`,7,`danger`,`X`)}</div>`;
   if (state.role === `supervisor` && order.status === 1) return `<div class="actions">${decision(`اعتماد وتحويل لمدير السوق`,2,`primary`,`Check`)}${decision(`اعادة لرئيس الطلبيات`,4,`warning`,`RotateCcw`)}</div>`;
-  if (state.role === `manager` && order.status === 2) return `<div class="actions">${decision(`اعتماد وتحويل للمالية`,3,`primary`,`Check`)}${decision(`اعادة لرئيس الطلبيات`,4,`warning`,`RotateCcw`)}</div>`;
-  if (state.role === `finance` && order.status === 3) return `<div class="actions spread"><div><small>اجمالي السند</small><div class="price"><bdi id="invoice-total">${money(totalPricing())}</bdi> د.ا</div></div>${button(`اعتماد مالي وتحويل للتصدير`,`decision`,`gold-btn`,`Check`, `id="finance-approve" data-target="6" ${approved && validPricing() ? `` : `disabled`}`)}</div>`;
+  if (state.role === `manager` && [2,3].includes(order.status)) return `<div class="actions">${decision(`اعتماد نهائي`,6,`primary`,`Check`)}${decision(`اعادة لرئيس الطلبيات`,4,`warning`,`RotateCcw`)}</div>`;
+
   return `<small>عرض السند للقراءة</small>`;
 }
 
@@ -1955,7 +2043,7 @@ function openDrawer(id) {
   if (!order) return;
   if (order.workflow) { openWorkflowOrder(order); return; }
   const edit = state.role === `rep` && order.status === 5;
-  const finance = state.role === `finance` && order.status === 3;
+  const finance = false;
   openRequest = {
     order, status: order.status,
     lines: order.lines.map(line => ({ ...line })),
@@ -1990,6 +2078,7 @@ function setRole(role) {
 }
 
 function commitDecision(target, reason = ``) {
+  if (state.role===`finance`) return;
   if (openRequest?.order.workflow) return commitWorkflowDecision(target,reason);
   if (!state.verified.has(state.role) || !openRequest) return;
   const { order, status } = openRequest;
@@ -2051,7 +2140,7 @@ function adminContent() {
     <span id="trial-clock">${state.trial ? `جار تحديث وقت التجربة` : `لم تبدا التجربة`}</span>
     <div class="actions"><button class="btn gold-btn" type="submit" ${state.intake || state.trial ? `disabled` : permission}>${icon(`Play`)} تجهيز الرصيد وبدء التجربة</button>
     ${button(`استئناف لساعة واحدة`,`resume-trial`,`secondary`,`Clock3`,`id="resume-trial" ${state.intake || !state.trial || trialActive() || state.trialResumed ? `disabled` : permission}`)}</div></form>
-    <div class="sub-card"><h3>الموافقون الخمسة</h3>${Object.entries(roles).slice(0,5).map(([id,role],index) => `<div class="settings-row"><div><strong>${role.label}</strong><div><small>${accountNames[index]}</small></div></div>${badge(state.verified.has(id) ? `تم تاكيد الهوية` : `بانتظار التاكيد`, state.verified.has(id) ? `status-6` : `neutral`)}</div>`).join(``)}</div></div>`;
+    <div class="sub-card"><h3>الصلاحيات ومسار الموافقات</h3>${Object.entries(roles).slice(0,5).map(([id,role],index) => `<div class="settings-row"><div><strong>${role.label}</strong><div><small>${accountNames[index]}</small></div></div>${badge(state.verified.has(id) ? `تم تاكيد الهوية` : `بانتظار التاكيد`, state.verified.has(id) ? `status-6` : `neutral`)}</div>`).join(``)}</div></div>`;
   return `<div class="stack"><div class="sub-card"><label class="settings-row"><div><h3>استقبال طلبات الفريق</h3><p class="muted">فتح الاستقبال يوقف التجربة المحدودة تلقائيا.</p></div><input id="intake" class="toggle" type="checkbox" role="switch" ${state.intake ? `checked` : ``} ${permission}></label>${reception()}</div>
     <div class="sub-card"><h3>صيانة سجل الكميات الادارية</h3><p class="muted">اعرض ملخص السندات والكميات المحجوزة في المعاينة.</p><div>${button(`عرض ملخص الكميات`,`audit`,`secondary`,`ClipboardList`)}</div></div></div>`;
 }
@@ -2162,7 +2251,7 @@ function submitDraft() {
 const actions = {
   'return-add-line': () => {
     if (!repLocations().has(workflowDraft.pharmacy)) return;
-    workflowDraft.lines.push({product:``,batch:``,quantity:1});
+    workflowDraft.lines.push(blankReturnLine());
     render();
     $(`#return-search-product-${workflowDraft.lines.length-1}`)?.focus();
   },
@@ -2220,6 +2309,7 @@ const actions = {
   'submit-draft': submitDraft,
   'open-request': ({id}) => openDrawer(id),
   'close-drawer': () => drawer.close(),
+  'save-workflow-quantities': () => saveWorkflowQuantities(),
   'close-modal': () => modal.close(),
   resubmit: () => {
     if (!state.verified.has(`rep`) || !openRequest || !editValid()) return;
