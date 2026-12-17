@@ -36,7 +36,7 @@ for r in records:
     if p["rep"]!=r["rep"] or p["supervisor"]!=r["supervisor"]:
         raise ValueError("Conflicting ownership at "+code)
     key=json.dumps([r["product"],r["batch"]],ensure_ascii=False,separators=(",",":"))
-    p["items"][key]={k:r[k] for k in ["product","batch","capacity"]}
+    p["items"][key]={k:r[k] for k in ["product","batch","capacity","expiry"]}
 names=sorted({p["rep"] for p in pharmacies.values()})
 print(f"Loaded {len(files)} workbooks, {len(pharmacies)} pharmacies, {len(records)} batch balances.",flush=True)
 
@@ -90,7 +90,7 @@ for code,p in pharmacies.items():
         raise ValueError("Catalog too large: "+code)
     if code in existing:
         old=existing[code]
-        if any(old.get(k)!=p[k] for k in ["rep","pharmacy","pharmacyName","supervisor","items"]):
+        if any(old.get(k)!=p[k] for k in ["rep","pharmacy","pharmacyName","supervisor"]) or ({k:{f:v for f,v in item.items() if f!="expiry"} for k,item in old.get("items",{}).items()} != {k:{f:v for f,v in item.items() if f!="expiry"} for k,item in p["items"].items()}):
             raise ValueError("Existing stock differs; no balances overwritten: "+code)
         continue
     writes.append(write("returnSparkStock/"+code,p))
