@@ -17,9 +17,7 @@ service cloud.firestore {
       return activeMember() && (
         (member().role == 'rep' && record.rep == member().representativeName) ||
         (member().role == 'supervisor' && record.supervisor == member().supervisorName) ||
-        (member().role == 'head' && record.status in [0, 4]) ||
-        (member().role == 'manager' && record.status == 2) ||
-        (member().role == 'finance' && record.status in [3, 6])
+        member().role in ['head','manager','finance']
       );
     }
 
@@ -63,6 +61,12 @@ service cloud.firestore {
     function actorEvent(o) {
       return {'status':o.status,'at':o.updatedAt,'name':member().displayName,'role':member().role};
     }
+    function validSplit(line) {
+      return line.keys().hasOnly(['product','batch','quantity','paid','bonus'])
+        && line.keys().hasAll(['product','batch','quantity','paid','bonus'])
+        && line.paid is int && line.paid >= 0 && line.bonus is int && line.bonus >= 0
+        && line.quantity is int && line.quantity > 0 && line.quantity == line.paid + line.bonus;
+    }
     function lineOK(o, previous, oldStock, newStock, i) {
       let k = o.keys[i];
       let line = o.lines[i];
@@ -71,7 +75,7 @@ service cloud.firestore {
       let oldUsed = oldStock.used.get(k, 0);
       let qty = o.status == 7 ? 0 : line.quantity;
       let nextUsed = newStock.used.get(k, -1);
-      return line.keys().hasOnly(['product','batch','quantity'])
+      return (validSplit(line) || (o.status == 7 && line.keys().hasOnly(['product','batch','quantity'])))
         && line.product == item.product && line.batch == item.batch
         && line.quantity is int && line.quantity > 0
         && oldUsed is int && oldUsed >= oldQty
@@ -113,11 +117,53 @@ service cloud.firestore {
       return (role == 'rep' && before.rep == member().representativeName && before.status == 5 && after.status == 0)
         || (role == 'head' && before.status in [0,4] && after.status in [1,5,7])
         || (role == 'supervisor' && before.supervisor == member().supervisorName && before.status == 1 && after.status in [2,4])
-        || (role == 'manager' && before.status == 2 && after.status in [3,4])
-        || (role == 'finance' && before.status == 3 && after.status == 6);
+        || (role == 'manager' && before.status in [2,3] && after.status in [6,4]);
+    }
+    function canEditQuantities(o) {
+      let role = member().role;
+      return (role == 'head' && o.status in [0,4])
+        || (role == 'supervisor' && o.status == 1 && o.supervisor == member().supervisorName)
+        || (role == 'manager' && o.status in [2,3]);
+    }
+    function isQuantityEdit(before, after) {
+      return canEditQuantities(before) && after.status == before.status
+        && after.lines != before.lines
+        && after.diff(before).affectedKeys().hasOnly(['lines','revision','updatedAt','history','committedAt']);
+    }
+    function legacyLineOK(before, after, i) {
+      let old = before.lines[i];
+      let next = after.lines[i];
+      return validSplit(next) && next.product == old.product && next.batch == old.batch
+        && next.quantity == old.quantity
+        && (!old.keys().hasAny(['paid','bonus']) || next == old);
+    }
+    function optionalLegacyLine(before, after, i) {
+      return before.lines.size() <= i || legacyLineOK(before,after,i);
+    }
+    function legacyAllocation(before, after) {
+      return member().role == 'manager' && before.status == 6 && after.status == 6
+        && after.lines.size() == before.lines.size() && after.lines != before.lines
+        && after.diff(before).affectedKeys().hasOnly(['lines','revision','updatedAt','history','committedAt'])
+        && optionalLegacyLine(before,after,0)
+        && optionalLegacyLine(before,after,1)
+        && optionalLegacyLine(before,after,2)
+        && optionalLegacyLine(before,after,3)
+        && optionalLegacyLine(before,after,4)
+        && optionalLegacyLine(before,after,5)
+        && optionalLegacyLine(before,after,6)
+        && optionalLegacyLine(before,after,7)
+        && optionalLegacyLine(before,after,8)
+        && optionalLegacyLine(before,after,9);
+    }
+    function stockLinkedToOrder(code, stock) {
+      let next = getAfter(sparkOrder(stock.lastOrder)).data;
+      return next.pharmacy == code && next.revision == stock.lastRevision
+        && next.committedAt == request.time
+        && (next.status in [0,7] ||
+          (next.status in [1,2,3,4] && get(sparkOrder(stock.lastOrder)).data.status == next.status));
     }
     match /returnSparkOrders/{id} {
-      allow get: if activeMember() && (id.matches(request.auth.uid + '_[a-zA-Z0-9-]+') || mayReadRequest(resource.data));
+      allow get: if activeMember() && ((member().role == 'rep' && id.matches(request.auth.uid + '_[a-zA-Z0-9-]+') && !exists(sparkOrder(id))) || mayReadRequest(resource.data));
       allow list: if mayReadRequest(resource.data);
       allow create: if activeMember() && member().role == 'rep'
         && id.matches(request.auth.uid + '_[a-zA-Z0-9-]+')
@@ -131,27 +177,29 @@ service cloud.firestore {
         && shape(request.resource.data)
         && request.resource.data.history == [actorEvent(request.resource.data)]
         && validatesStock(request.resource.data, []);
-      allow update: if activeMember() && sparkTransition(resource.data,request.resource.data)
+      allow update: if activeMember() && (sparkTransition(resource.data,request.resource.data) || isQuantityEdit(resource.data,request.resource.data))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reason','lines','revision','updatedAt','history','committedAt'])
         && shape(request.resource.data)
         && request.resource.data.revision == resource.data.revision + 1
         && (!(request.resource.data.status in [4,5,7]) || request.resource.data.reason.size() > 0)
         && request.resource.data.history == resource.data.history.concat([actorEvent(request.resource.data)])
-        && (request.resource.data.status == 0
+        && (request.resource.data.status == 0 || isQuantityEdit(resource.data,request.resource.data)
           ? validatesStock(request.resource.data,resource.data.lines)
           : request.resource.data.lines == resource.data.lines
             && (request.resource.data.status != 7 || validatesStock(request.resource.data,resource.data.lines)));
+      // Allocate old approved totals exactly once, with no stock or status change.
+      allow update: if activeMember() && legacyAllocation(resource.data,request.resource.data)
+        && shape(request.resource.data)
+        && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.history == resource.data.history.concat([actorEvent(request.resource.data)]);
     }
     match /returnSparkStock/{code} {
-      allow get: if activeMember() && ((member().role == 'rep' && resource.data.rep == member().representativeName) || member().role == 'head');
+      allow get: if activeMember() && ((member().role == 'rep' && resource.data.rep == member().representativeName) || (member().role == 'supervisor' && resource.data.supervisor == member().supervisorName) || member().role in ['head','manager']);
       allow update: if activeMember()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used','lastOrder','lastRevision'])
         && request.resource.data.used is map
         && (request.resource.data.lastOrder != resource.data.lastOrder || request.resource.data.lastRevision != resource.data.lastRevision)
-        && getAfter(sparkOrder(request.resource.data.lastOrder)).data.pharmacy == code
-        && getAfter(sparkOrder(request.resource.data.lastOrder)).data.revision == request.resource.data.lastRevision
-        && getAfter(sparkOrder(request.resource.data.lastOrder)).data.committedAt == request.time
-        && getAfter(sparkOrder(request.resource.data.lastOrder)).data.status in [0,7];
+        && stockLinkedToOrder(code,request.resource.data);
     }
   }
 }
