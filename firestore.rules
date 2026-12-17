@@ -75,15 +75,15 @@ service cloud.firestore {
         : (line.get('expiry',null) == previous[i].get('expiry',null)
           && line.get('damaged',null) == previous[i].get('damaged',null));
     }
-    function lineOK(o, previous, oldStock, newStock, i) {
+    function lineOK(o, previous, oldStock, newStock, i, restoring) {
       let k = o.keys[i];
       let line = o.lines[i];
       let item = oldStock.items[k];
-      let oldQty = previous.size() == 0 ? 0 : previous[i].quantity;
+      let oldQty = previous.size() == 0 || restoring ? 0 : previous[i].quantity;
       let oldUsed = oldStock.used.get(k, 0);
       let qty = o.status == 7 ? 0 : line.quantity;
       let nextUsed = newStock.used.get(k, -1);
-      return (validSplit(line) || (o.status == 7 && line.keys().hasOnly(['product','batch','quantity'])))
+      return (validSplit(line) || (previous.size() > 0 && line == previous[i] && line.keys().hasOnly(['product','batch','quantity'])))
         && batchMetadataOK(line,previous,item,i)
         && line.product == item.product && line.batch == item.batch
         && line.quantity is int && line.quantity > 0
@@ -91,10 +91,10 @@ service cloud.firestore {
         && nextUsed is int && nextUsed == oldUsed - oldQty + qty && nextUsed >= 0
         && (nextUsed <= item.capacity || nextUsed <= oldUsed);
     }
-    function optionalLine(o, previous, oldStock, newStock, i) {
-      return o.lines.size() <= i || lineOK(o,previous,oldStock,newStock,i);
+    function optionalLine(o, previous, oldStock, newStock, i, restoring) {
+      return o.lines.size() <= i || lineOK(o,previous,oldStock,newStock,i,restoring);
     }
-    function validatesStock(o, previous) {
+    function validatesStock(o, previous, restoring) {
       let oldStock = get(sparkStock(o.pharmacy)).data;
       let newStock = getAfter(sparkStock(o.pharmacy)).data;
       return oldStock.rep == o.rep && oldStock.pharmacyName == o.pharmacyName
@@ -102,16 +102,16 @@ service cloud.firestore {
         && newStock.lastOrder == o.id && newStock.lastRevision == o.revision
         && (oldStock.lastOrder != o.id || oldStock.lastRevision != o.revision)
         && newStock.used.diff(oldStock.used).affectedKeys().hasOnly(o.keys)
-        && optionalLine(o,previous,oldStock,newStock,0)
-        && optionalLine(o,previous,oldStock,newStock,1)
-        && optionalLine(o,previous,oldStock,newStock,2)
-        && optionalLine(o,previous,oldStock,newStock,3)
-        && optionalLine(o,previous,oldStock,newStock,4)
-        && optionalLine(o,previous,oldStock,newStock,5)
-        && optionalLine(o,previous,oldStock,newStock,6)
-        && optionalLine(o,previous,oldStock,newStock,7)
-        && optionalLine(o,previous,oldStock,newStock,8)
-        && optionalLine(o,previous,oldStock,newStock,9);
+        && optionalLine(o,previous,oldStock,newStock,0,restoring)
+        && optionalLine(o,previous,oldStock,newStock,1,restoring)
+        && optionalLine(o,previous,oldStock,newStock,2,restoring)
+        && optionalLine(o,previous,oldStock,newStock,3,restoring)
+        && optionalLine(o,previous,oldStock,newStock,4,restoring)
+        && optionalLine(o,previous,oldStock,newStock,5,restoring)
+        && optionalLine(o,previous,oldStock,newStock,6,restoring)
+        && optionalLine(o,previous,oldStock,newStock,7,restoring)
+        && optionalLine(o,previous,oldStock,newStock,8,restoring)
+        && optionalLine(o,previous,oldStock,newStock,9,restoring);
     }
     function shape(o) {
       return o.keys is list && o.lines is list && o.lines.size() >= 1 && o.lines.size() <= 10
@@ -124,13 +124,13 @@ service cloud.firestore {
     function sparkTransition(before, after) {
       let role = member().role;
       return (role == 'rep' && before.rep == member().representativeName && before.status == 5 && after.status == 0)
-        || (role == 'head' && before.status in [0,4] && after.status in [1,5,7])
+        || (role == 'head' && before.status in [0,1,2,3,4,5,6,7] && after.status in [0,1,2,3,4,5,6,7] && before.status != after.status && (after.status != 1 || before.supervisor != ''))
         || (role == 'supervisor' && before.supervisor == member().supervisorName && before.status == 1 && after.status in [2,4])
         || (role == 'manager' && before.status in [2,3] && after.status in [6,4]);
     }
     function canEditQuantities(o) {
       let role = member().role;
-      return (role == 'head' && o.status in [0,4])
+      return (role == 'head' && o.status in [0,1,2,3,4,5,6])
         || (role == 'supervisor' && o.status == 1 && o.supervisor == member().supervisorName)
         || (role == 'manager' && o.status in [2,3]);
     }
@@ -165,12 +165,19 @@ service cloud.firestore {
         && optionalLegacyLine(before,after,8)
         && optionalLegacyLine(before,after,9);
     }
+    function isRepResubmit(b,a) {
+      return member().role == 'rep' && b.status == 5 && a.status == 0;
+    }
+    function stockMutationRequired(b,a) {
+      return (b.status == 7 && a.status != 7) || (b.status != 7 && a.status == 7)
+        || isQuantityEdit(b,a) || isRepResubmit(b,a);
+    }
     function stockLinkedToOrder(code, stock) {
-      let next = getAfter(sparkOrder(stock.lastOrder)).data;
+      let orderPath = sparkOrder(stock.lastOrder);
+      let next = getAfter(orderPath).data;
       return next.pharmacy == code && next.revision == stock.lastRevision
         && next.committedAt == request.time
-        && (next.status in [0,7] ||
-          (next.status in [1,2,3,4] && get(sparkOrder(stock.lastOrder)).data.status == next.status));
+        && ((!exists(orderPath) && next.status == 0) || (exists(orderPath) && stockMutationRequired(get(orderPath).data,next)));
     }
     match /returnSparkOrders/{id} {
       allow get: if activeMember() && ((member().role == 'rep' && id.matches(request.auth.uid + '_[a-zA-Z0-9-]+') && !exists(sparkOrder(id))) || mayReadRequest(resource.data));
@@ -188,17 +195,18 @@ service cloud.firestore {
         && shape(request.resource.data)
         && request.resource.data.history == [actorEvent(request.resource.data)]
         && get(sparkStock(request.resource.data.pharmacy)).data.get('groupLock','') == ''
-        && validatesStock(request.resource.data, []);
+        && validatesStock(request.resource.data, [], false);
       allow update: if activeMember() && (sparkTransition(resource.data,request.resource.data) || isQuantityEdit(resource.data,request.resource.data))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reason','lines','revision','updatedAt','history','committedAt'])
         && shape(request.resource.data)
         && request.resource.data.revision == resource.data.revision + 1
         && (!(request.resource.data.status in [4,5,7]) || request.resource.data.reason.size() > 0)
         && request.resource.data.history == resource.data.history.concat([actorEvent(request.resource.data)])
-        && (request.resource.data.status == 0 || isQuantityEdit(resource.data,request.resource.data)
-          ? get(sparkStock(request.resource.data.pharmacy)).data.get('groupLock','') == '' && validatesStock(request.resource.data,resource.data.lines)
-          : request.resource.data.lines == resource.data.lines
-            && (request.resource.data.status != 7 || (get(sparkStock(request.resource.data.pharmacy)).data.get('groupLock','') == '' && validatesStock(request.resource.data,resource.data.lines))));
+        && (request.resource.data.lines == resource.data.lines || isQuantityEdit(resource.data,request.resource.data)
+          || isRepResubmit(resource.data,request.resource.data))
+        && (!stockMutationRequired(resource.data,request.resource.data)
+          || (get(sparkStock(request.resource.data.pharmacy)).data.get('groupLock','') == ''
+            && validatesStock(request.resource.data,resource.data.lines,resource.data.status == 7)));
       // Allocate old approved totals exactly once, with no stock or status change.
       allow update: if activeMember() && legacyAllocation(resource.data,request.resource.data)
         && shape(request.resource.data)
@@ -217,7 +225,7 @@ service cloud.firestore {
       return getAfter(sparkStock(g.pharmacy)).data;
     }
     function groupActor(g) {
-      return mayReadRequest(g) && member().role == g.opRole;
+      return mayReadRequest(g) && (member().role == g.opRole || member().role == 'head');
     }
     function groupStamp(b,a) {
       return a.revision == b.revision + 1 && a.committedAt == request.time;
@@ -260,8 +268,9 @@ service cloud.firestore {
       return b.phase == 'idle' && groupStamp(b,a)
         && a.diff(b).affectedKeys().hasOnly(['phase','mode','target','opReason','opRole','opName','opAt','pending','remaining','cursor','revision','committedAt'])
         && groupOperation(a) && a.pending.size() == b.parts.size()
-        && ((a.mode == 'edit' && ((a.target == b.status && canEditQuantities(b)) || (a.target == 0 && sparkTransition(b,{'status':0}))))
-          || (a.mode == 'reject' && a.target == 7 && sparkTransition(b,{'status':7}) && a.pending == b.parts))
+        && ((a.mode == 'edit' && ((a.target == b.status && canEditQuantities(b)) || (a.target == 0 && member().role == 'rep' && sparkTransition(b,{'status':0}))))
+          || (a.mode == 'reject' && a.target == 7 && sparkTransition(b,{'status':7}) && a.pending == b.parts)
+          || (a.mode == 'restore' && b.status == 7 && a.target != 7 && sparkTransition(b,{'status':a.target}) && a.pending == b.parts))
         && groupLockStart(a);
     }
     function groupPartShape(p) {
@@ -269,12 +278,12 @@ service cloud.firestore {
         && p.keys.size() == p.lines.size() && p.keys.size() >= 1 && p.keys.size() <= 5
         && p.keys.toSet().size() == p.keys.size();
     }
-    function groupPartStock(g,a,p,previous,status) {
+    function groupPartStock(g,a,p,previous,status,restoring) {
       return groupPartShape(p) && validatesStock({
         'id':g.id,'revision':a.revision,'pharmacy':g.pharmacy,
         'pharmacyName':g.pharmacyName,'rep':g.rep,'supervisor':g.supervisor,
         'keys':p.keys,'lines':p.lines,'status':status
-      },previous);
+      },previous,restoring);
     }
     function groupForwardPart(b,a,i) {
       let p = b.pending[i];
@@ -282,15 +291,15 @@ service cloud.firestore {
         && a.remaining == b.remaining.removeAll(p.keys)
         && a.remaining.size() == b.remaining.size() - p.keys.size()
         && (b.mode == 'submit'
-          ? groupPartStock(b,a,p,[],0)
+          ? groupPartStock(b,a,p,[],0,false)
           : p.keys == b.parts[i].keys && p.lines.size() == b.parts[i].lines.size()
-            && groupPartStock(b,a,p,b.parts[i].lines,b.mode == 'reject' ? 7 : 0));
+            && groupPartStock(b,a,p,b.parts[i].lines,b.mode == 'reject' ? 7 : 0,b.mode == 'restore'));
     }
     function groupReversePart(b,a,i) {
       let p = b.pending[i];
       return a.remaining == b.remaining
-        && (b.mode == 'submit' ? groupPartStock(b,a,p,p.lines,7)
-          : groupPartStock(b,a,b.parts[i],b.mode == 'reject' ? [] : p.lines,0));
+        && (b.mode in ['submit','restore'] ? groupPartStock(b,a,p,p.lines,7,false)
+          : groupPartStock(b,a,b.parts[i],p.lines,0,b.mode == 'reject'));
     }
     function groupStep(b,a) {
       return b.phase in ['working','rollback'] && groupActor(b) && groupStamp(b,a)
@@ -318,7 +327,7 @@ service cloud.firestore {
     }
     function groupDirect(b,a) {
       return b.phase == 'idle' && groupStamp(b,a) && sparkTransition(b,a)
-        && !(a.status in [0,7]) && a.updatedAt is int && a.reason is string && a.reason.size() <= 500
+        && b.status != 7 && a.status != 7 && !isRepResubmit(b,a) && a.updatedAt is int && a.reason is string && a.reason.size() <= 500
         && (!(a.status in [4,5]) || a.reason.size() > 0)
         && a.history == b.history.concat([actorEvent(a)])
         && a.diff(b).affectedKeys().hasOnly(['status','reason','revision','updatedAt','history','committedAt']);
