@@ -187,6 +187,7 @@ service cloud.firestore {
         && request.resource.data.type == 'حسب حالة الباتش'
         && shape(request.resource.data)
         && request.resource.data.history == [actorEvent(request.resource.data)]
+        && get(sparkStock(request.resource.data.pharmacy)).data.get('groupLock','') == ''
         && validatesStock(request.resource.data, []);
       allow update: if activeMember() && (sparkTransition(resource.data,request.resource.data) || isQuantityEdit(resource.data,request.resource.data))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reason','lines','revision','updatedAt','history','committedAt'])
@@ -195,22 +196,172 @@ service cloud.firestore {
         && (!(request.resource.data.status in [4,5,7]) || request.resource.data.reason.size() > 0)
         && request.resource.data.history == resource.data.history.concat([actorEvent(request.resource.data)])
         && (request.resource.data.status == 0 || isQuantityEdit(resource.data,request.resource.data)
-          ? validatesStock(request.resource.data,resource.data.lines)
+          ? get(sparkStock(request.resource.data.pharmacy)).data.get('groupLock','') == '' && validatesStock(request.resource.data,resource.data.lines)
           : request.resource.data.lines == resource.data.lines
-            && (request.resource.data.status != 7 || validatesStock(request.resource.data,resource.data.lines)));
+            && (request.resource.data.status != 7 || (get(sparkStock(request.resource.data.pharmacy)).data.get('groupLock','') == '' && validatesStock(request.resource.data,resource.data.lines))));
       // Allocate old approved totals exactly once, with no stock or status change.
       allow update: if activeMember() && legacyAllocation(resource.data,request.resource.data)
         && shape(request.resource.data)
         && request.resource.data.revision == resource.data.revision + 1
         && request.resource.data.history == resource.data.history.concat([actorEvent(request.resource.data)]);
     }
+
+    // Logical returns over 10 lines: five-line checkpoints under one pharmacy lock.
+    function groupPath(id) {
+      return /databases/$(database)/documents/returnSparkGroups/$(id);
+    }
+    function groupStock(g) {
+      return get(sparkStock(g.pharmacy)).data;
+    }
+    function groupStockAfter(g) {
+      return getAfter(sparkStock(g.pharmacy)).data;
+    }
+    function groupActor(g) {
+      return mayReadRequest(g) && member().role == g.opRole;
+    }
+    function groupStamp(b,a) {
+      return a.revision == b.revision + 1 && a.committedAt == request.time;
+    }
+    function groupOperation(a) {
+      return a.phase == 'working' && a.cursor == 0
+        && a.pending is list && a.pending.size() > 0
+        && a.remaining == a.keys && a.opRole == member().role
+        && a.opName == member().displayName && a.opAt is int
+        && a.opReason is string && a.opReason.size() <= 500
+        && (!(a.target in [4,5,7]) || a.opReason.size() > 0);
+    }
+    function groupLockStart(a) {
+      let stock = groupStock(a);
+      let next = groupStockAfter(a);
+      return stock.get('groupLock','') == '' && next.groupLock == a.id
+        && stock.rep == a.rep && stock.pharmacyName == a.pharmacyName
+        && stock.supervisor == a.supervisor && next.used == stock.used;
+    }
+    function groupLockEnd(a) {
+      let stock = groupStock(a);
+      let next = groupStockAfter(a);
+      return stock.groupLock == a.id && next.groupLock == '' && next.used == stock.used;
+    }
+    function groupCreate(a,id) {
+      return activeMember() && member().role == 'rep'
+        && id.matches(request.auth.uid + '_[a-zA-Z0-9-]+')
+        && a.keys().hasOnly(['id','grouped','workflow','pharmacy','pharmacyName','rep','supervisor','status','reason','type','note','keys','parts','phase','mode','target','opReason','opRole','opName','opAt','pending','remaining','cursor','createdAt','updatedAt','revision','senderUid','history','receivedAt','date','committedAt'])
+        && a.id == id && a.grouped == true && a.workflow == true
+        && a.senderUid == request.auth.uid && a.rep == member().representativeName
+        && a.keys is list && a.keys.size() > 10 && a.keys.toSet().size() == a.keys.size()
+        && a.parts == [] && a.history == [] && a.status == 0 && a.reason == ''
+        && a.type == 'حسب حالة الباتش' && a.note is string && a.note.size() <= 500
+        && a.createdAt is int && a.updatedAt == a.createdAt && a.date is string
+        && a.receivedAt == request.time && a.committedAt == request.time && a.revision == 1
+        && a.mode == 'submit' && a.target == 0 && a.opReason == ''
+        && groupOperation(a) && groupLockStart(a);
+    }
+    function groupStart(b,a) {
+      return b.phase == 'idle' && groupStamp(b,a)
+        && a.diff(b).affectedKeys().hasOnly(['phase','mode','target','opReason','opRole','opName','opAt','pending','remaining','cursor','revision','committedAt'])
+        && groupOperation(a) && a.pending.size() == b.parts.size()
+        && ((a.mode == 'edit' && ((a.target == b.status && canEditQuantities(b)) || (a.target == 0 && sparkTransition(b,{'status':0}))))
+          || (a.mode == 'reject' && a.target == 7 && sparkTransition(b,{'status':7}) && a.pending == b.parts))
+        && groupLockStart(a);
+    }
+    function groupPartShape(p) {
+      return p.keys().hasOnly(['keys','lines']) && p.keys is list && p.lines is list
+        && p.keys.size() == p.lines.size() && p.keys.size() >= 1 && p.keys.size() <= 5
+        && p.keys.toSet().size() == p.keys.size();
+    }
+    function groupPartStock(g,a,p,previous,status) {
+      return groupPartShape(p) && validatesStock({
+        'id':g.id,'revision':a.revision,'pharmacy':g.pharmacy,
+        'pharmacyName':g.pharmacyName,'rep':g.rep,'supervisor':g.supervisor,
+        'keys':p.keys,'lines':p.lines,'status':status
+      },previous);
+    }
+    function groupForwardPart(b,a,i) {
+      let p = b.pending[i];
+      return b.remaining.hasAll(p.keys)
+        && a.remaining == b.remaining.removeAll(p.keys)
+        && a.remaining.size() == b.remaining.size() - p.keys.size()
+        && (b.mode == 'submit'
+          ? groupPartStock(b,a,p,[],0)
+          : p.keys == b.parts[i].keys && p.lines.size() == b.parts[i].lines.size()
+            && groupPartStock(b,a,p,b.parts[i].lines,b.mode == 'reject' ? 7 : 0));
+    }
+    function groupReversePart(b,a,i) {
+      let p = b.pending[i];
+      return a.remaining == b.remaining
+        && (b.mode == 'submit' ? groupPartStock(b,a,p,p.lines,7)
+          : groupPartStock(b,a,b.parts[i],b.mode == 'reject' ? [] : p.lines,0));
+    }
+    function groupStep(b,a) {
+      return b.phase in ['working','rollback'] && groupActor(b) && groupStamp(b,a)
+        && a.diff(b).affectedKeys().hasOnly(['cursor','remaining','revision','committedAt'])
+        && groupStock(b).groupLock == b.id && groupStockAfter(b).groupLock == b.id
+        && (b.phase == 'working'
+          ? b.cursor < b.pending.size() && a.cursor == b.cursor + 1 && groupForwardPart(b,a,b.cursor)
+          : b.cursor > 0 && a.cursor == b.cursor - 1 && groupReversePart(b,a,b.cursor - 1));
+    }
+    function groupCancel(b,a) {
+      return b.phase == 'working' && groupActor(b) && groupStamp(b,a)
+        && a.phase == 'rollback' && a.diff(b).affectedKeys().hasOnly(['phase','revision','committedAt']);
+    }
+    function groupFinish(b,a) {
+      return b.phase in ['working','rollback'] && groupActor(b) && groupStamp(b,a)
+        && a.pending == [] && a.remaining == [] && a.cursor == 0
+        && groupLockEnd(b)
+        && (b.phase == 'rollback'
+          ? b.cursor == 0 && a.phase == (b.mode == 'submit' ? 'cancelled' : 'idle')
+            && a.diff(b).affectedKeys().hasOnly(['phase','pending','remaining','cursor','revision','committedAt'])
+          : b.cursor == b.pending.size() && b.remaining == [] && a.phase == 'idle'
+            && a.parts == b.pending && a.status == b.target && a.reason == b.opReason
+            && a.updatedAt is int && a.history == b.history.concat([actorEvent(a)])
+            && a.diff(b).affectedKeys().hasOnly(['phase','pending','remaining','cursor','revision','committedAt','parts','status','reason','updatedAt','history']));
+    }
+    function groupDirect(b,a) {
+      return b.phase == 'idle' && groupStamp(b,a) && sparkTransition(b,a)
+        && !(a.status in [0,7]) && a.updatedAt is int && a.reason is string && a.reason.size() <= 500
+        && (!(a.status in [4,5]) || a.reason.size() > 0)
+        && a.history == b.history.concat([actorEvent(a)])
+        && a.diff(b).affectedKeys().hasOnly(['status','reason','revision','updatedAt','history','committedAt']);
+    }
+    match /returnSparkGroups/{id} {
+      allow get: if activeMember() && ((member().role == 'rep' && id.matches(request.auth.uid + '_[a-zA-Z0-9-]+') && !exists(groupPath(id))) || mayReadRequest(resource.data));
+      allow list: if mayReadRequest(resource.data);
+      allow create: if groupCreate(request.resource.data,id);
+      allow update: if mayReadRequest(resource.data) && (
+        groupStart(resource.data,request.resource.data) || groupStep(resource.data,request.resource.data)
+        || groupCancel(resource.data,request.resource.data) || groupFinish(resource.data,request.resource.data)
+        || groupDirect(resource.data,request.resource.data));
+    }
+    function groupStockLockWrite(code,b,a,id) {
+      let next = getAfter(groupPath(id)).data;
+      return next.id == id && next.pharmacy == code && next.committedAt == request.time
+        && a.diff(b).affectedKeys().hasOnly(['groupLock'])
+        && ((b.get('groupLock','') == '' && a.groupLock == id && next.phase == 'working' && next.cursor == 0)
+          || (b.get('groupLock','') == id && a.groupLock == '' && next.phase in ['idle','cancelled']));
+    }
+    function groupStockStepWrite(code,b,a) {
+      let id = b.get('groupLock','');
+      let before = get(groupPath(id)).data;
+      let next = getAfter(groupPath(id)).data;
+      return id != '' && a.groupLock == id && next.pharmacy == code
+        && next.committedAt == request.time && next.revision == before.revision + 1
+        && next.cursor != before.cursor && next.phase == before.phase
+        && a.lastOrder == id && a.lastRevision == next.revision
+        && a.used is map && a.diff(b).affectedKeys().hasOnly(['used','lastOrder','lastRevision']);
+    }
+
     match /returnSparkStock/{code} {
       allow get: if activeMember() && ((member().role == 'rep' && resource.data.rep == member().representativeName) || (member().role == 'supervisor' && resource.data.supervisor == member().supervisorName) || member().role in ['head','manager']);
-      allow update: if activeMember()
+      allow update: if activeMember() && resource.data.get('groupLock','') == ''
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used','lastOrder','lastRevision'])
         && request.resource.data.used is map
         && (request.resource.data.lastOrder != resource.data.lastOrder || request.resource.data.lastRevision != resource.data.lastRevision)
         && stockLinkedToOrder(code,request.resource.data);
+      allow update: if activeMember() && (
+        (request.resource.data.get('groupLock','') != resource.data.get('groupLock','')
+          && groupStockLockWrite(code,resource.data,request.resource.data,
+            request.resource.data.get('groupLock','') != '' ? request.resource.data.groupLock : resource.data.groupLock))
+        || (resource.data.get('groupLock','') != '' && groupStockStepWrite(code,resource.data,request.resource.data)));
     }
   }
 }
