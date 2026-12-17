@@ -31,7 +31,7 @@ function setup(){
 test('Spark client atomic stock contention, rejection and approval ledger',async()=>{
   const {store,device}=setup();
   const [one,two,head,supervisor,manager,finance]=await Promise.all([device('one','rep'),device('two','rep'),device('head','head'),device('super','supervisor'),device('mgr','manager'),device('fin','finance')]);
-  const payload={nonce:'test',pharmacy:'P',type:'بضاعة جيدة',note:'',lines:[{product:'A',batch:'B',quantity:7}]};
+  const payload={nonce:'test',pharmacy:'P',type:'بضاعة جيدة',note:'',lines:[{product:'A',batch:'B',quantity:7,paid:5,bonus:2}]};
   const results=await Promise.allSettled([one.submit(payload),two.submit(payload)]);
   assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
   assert.equal(store.get('returnSparkStock/P').used[key],7);
@@ -39,7 +39,30 @@ test('Spark client atomic stock contention, rejection and approval ledger',async
   await head.decide({id:order.id,revision:1,target:7,reason:'test'});
   assert.equal(store.get('returnSparkStock/P').used[key],0);
   const next=(await two.submit({...payload,nonce:'test2'})).data;
-  for(const [client,target,revision] of [[head,1,1],[supervisor,2,2],[manager,3,3],[finance,6,4]]) await client.decide({id:next.id,revision,target,reason:''});
+  const edit=(client,revision,quantity,paid,bonus)=>client.decide({id:next.id,revision,editOnly:true,lines:[{product:'A',batch:'B',quantity,paid,bonus}],reason:''});
+  await assert.rejects(edit(finance,1,8,6,2));
+  await assert.rejects(edit(head,1,11,9,2));
+  await assert.rejects(edit(head,1,8,7,2));
+  await edit(head,1,8,6,2);
+  assert.equal(store.get('returnSparkStock/P').used[key],8);
+  await head.decide({id:next.id,revision:2,target:1,reason:''});
+  await assert.rejects(edit(head,3,9,6,3));
+  await edit(supervisor,3,6,4,2);
+  assert.equal(store.get('returnSparkStock/P').used[key],6);
+  await supervisor.decide({id:next.id,revision:4,target:2,reason:''});
+  await edit(manager,5,7,3,4);
+  await assert.rejects(finance.decide({id:next.id,revision:6,target:6,reason:''}));
+  await manager.decide({id:next.id,revision:6,target:6,reason:''});
   assert.equal(store.get('returnSparkStock/P').used[key],7);
-  await assert.rejects(finance.decide({id:next.id,revision:4,target:6,reason:''}));
+  assert.equal(store.get('returnSparkOrders/'+next.id).status,6);
+  await assert.rejects(edit(manager,7,8,6,2));
+  // Emulate a previously approved legacy line, without a paid/bonus breakdown.
+  const old=store.get('returnSparkOrders/'+next.id);
+  old.lines=[{product:'A',batch:'B',quantity:7}];
+  const allocate=(quantity,paid,bonus)=>manager.decide({id:next.id,revision:7,editOnly:true,allocationOnly:true,lines:[{product:'A',batch:'B',quantity,paid,bonus}],reason:''});
+  await assert.rejects(allocate(8,5,3));
+  await allocate(7,5,2);
+  assert.equal(store.get('returnSparkStock/P').used[key],7);
+  assert.deepEqual(store.get('returnSparkOrders/'+next.id).lines,[{product:'A',batch:'B',quantity:7,paid:5,bonus:2}]);
+  await assert.rejects(manager.decide({id:next.id,revision:8,editOnly:true,allocationOnly:true,lines:[{product:'A',batch:'B',quantity:7,paid:6,bonus:1}],reason:''}));
 });
