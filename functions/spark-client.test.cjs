@@ -10,7 +10,7 @@ const code=source.slice(source.indexOf('const cloudWorkflow ='),source.indexOf('
 const key=JSON.stringify(['A','B']);
 function setup(){
   let pending=Promise.resolve();
-  const store=new Map([['returnSparkStock/P',{rep:'Rep',pharmacyName:'Test Pharmacy',supervisor:'Supervisor',items:{[key]:{product:'A',batch:'B',capacity:10}},used:{},lastOrder:'',lastRevision:0}]]);
+  const store=new Map([['returnSparkStock/P',{rep:'Rep',pharmacyName:'Test Pharmacy',supervisor:'Supervisor',items:{[key]:{product:'A',batch:'B',capacity:10,expiry:'2026-12-01'}},used:{},lastOrder:'',lastRevision:0}]]);
   const f={doc:(_,c,id)=>c+'/'+id,serverTimestamp:()=>Date.now(),runTransaction:(_,fn)=>{
     const work=pending.then(async()=>{
       const writes=[];
@@ -31,7 +31,9 @@ function setup(){
 test('Spark client atomic stock contention, rejection and approval ledger',async()=>{
   const {store,device}=setup();
   const [one,two,head,supervisor,manager,finance]=await Promise.all([device('one','rep'),device('two','rep'),device('head','head'),device('super','supervisor'),device('mgr','manager'),device('fin','finance')]);
-  const payload={nonce:'test',pharmacy:'P',type:'بضاعة جيدة',note:'',lines:[{product:'A',batch:'B',quantity:7,paid:5,bonus:2}]};
+  const payload={nonce:'test',pharmacy:'P',type:'حسب حالة الباتش',note:'',lines:[{product:'A',batch:'B',quantity:7,paid:5,bonus:2,expiry:'2026-12-01',damaged:false}]};
+  await assert.rejects(one.submit({...payload,lines:[{...payload.lines[0],expiry:'2026-12-02'}]}));
+  await assert.rejects(one.submit({...payload,lines:[{...payload.lines[0],damaged:undefined}]}));
   const results=await Promise.allSettled([one.submit(payload),two.submit(payload)]);
   assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
   assert.equal(store.get('returnSparkStock/P').used[key],7);
@@ -39,7 +41,7 @@ test('Spark client atomic stock contention, rejection and approval ledger',async
   await head.decide({id:order.id,revision:1,target:7,reason:'test'});
   assert.equal(store.get('returnSparkStock/P').used[key],0);
   const next=(await two.submit({...payload,nonce:'test2'})).data;
-  const edit=(client,revision,quantity,paid,bonus)=>client.decide({id:next.id,revision,editOnly:true,lines:[{product:'A',batch:'B',quantity,paid,bonus}],reason:''});
+  const edit=(client,revision,quantity,paid,bonus)=>client.decide({id:next.id,revision,editOnly:true,lines:[{product:'A',batch:'B',quantity,paid,bonus,expiry:'2026-12-01',damaged:false}],reason:''});
   await assert.rejects(edit(finance,1,8,6,2));
   await assert.rejects(edit(head,1,11,9,2));
   await assert.rejects(edit(head,1,8,7,2));
