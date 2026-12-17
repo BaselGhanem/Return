@@ -2,6 +2,8 @@
 import argparse
 import json
 from pathlib import Path
+from datetime import date, datetime
+from openpyxl.utils.datetime import from_excel
 from unicodedata import normalize
 
 from openpyxl import load_workbook
@@ -29,6 +31,17 @@ def number(value):
     return float(value)
 
 
+def expiry_date(value):
+    if isinstance(value, (date,datetime)):
+        return value.strftime("%Y-%m-%d")
+    if isinstance(value,(int,float)):
+        return from_excel(value).strftime("%Y-%m-%d")
+    for fmt in ("%Y-%m-%d","%d/%m/%Y","%d-%m-%Y"):
+        try: return datetime.strptime(text(value),fmt).strftime("%Y-%m-%d")
+        except ValueError: pass
+    raise ValueError("Invalid expiry: "+text(value))
+
+
 def catalog(mapping, sales):
     supervisors = {}
     for name, owner in source_rows(mapping, "Supervisors", ("اسم المندوب", "اسم المشرف")):
@@ -40,7 +53,7 @@ def catalog(mapping, sales):
         supervisors[name] = owner
 
     entries = {}
-    fields = ("اسم المندوب", "كود الصيدلية", "اسم الصيدلية", "اسم الصنف", "Batch", "الكمية المباعة", "البونص")
+    fields = ("اسم المندوب", "كود الصيدلية", "اسم الصيدلية", "اسم الصنف", "Batch", "الكمية المباعة", "البونص", "تاريخ الانتهاء")
     for path in sorted(sales):
         for raw_row in source_rows(path, "Sales", fields):
             rep, pharmacy, name, product, batch = map(text, raw_row[:5])
@@ -54,6 +67,10 @@ def catalog(mapping, sales):
                 "product": product, "batch": batch, "supervisor": supervisors[rep],
                 "quantity": 0, "bonus": 0,
             })
+            expiry=expiry_date(raw_row[7])
+            if record.get("expiry",expiry)!=expiry:
+                raise ValueError(f"Conflicting expiry: {product} {batch}")
+            record["expiry"]=expiry
             record["pharmacyName"] = name
             record["quantity"] += number(raw_row[5])
             record["bonus"] += number(raw_row[6])
