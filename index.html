@@ -903,7 +903,7 @@ function availableForReturn(record, code, orders, except = null) {
     if (cloudWorkflow.balanceCode !== code || !cloudWorkflow.balanceReady) return 0;
     const used = cloudWorkflow.balance.get(key) ?? 0;
     const previous = except ? orders.find(order=>order.id===except)?.lines.find(line=>returnRecordKey(line.product,line.batch)===key)?.quantity ?? 0 : 0;
-    return Math.max(0, Math.floor(salesBatchBalance(record) - Math.max(0,used-previous)));
+    return Math.max(0, Math.floor(Math.min(salesBatchBalance(record),cloudWorkflow.capacity?.get(key) ?? 0) - Math.max(0,used-previous)));
   }
   return Math.max(0, Math.floor(salesBatchBalance(record) - reservedQuantity(orders, code, key, except)));
 }
@@ -922,6 +922,7 @@ function workflowDraftError(orders = state.requests) {
   if (!returnRep() || !repLocations().has(workflowDraft.pharmacy)) return `اختر الصيدلية من نتائج البحث.`;
   if (!cloudWorkflow.member && !state.intake) return `استقبال طلبات المرتجعات مغلق.`;
   if (cloudWorkflow.member && !cloudWorkflow.balanceReady) return `جاري التحقق من الرصيد المشترك.`;
+  if (cloudWorkflow.member && workflowDraft.lines.length > 10) return `الحد الاعلى 10 باتشات في الطلب الواحد.`;
   if (!workflowDraft.lines.length) return `اضف صنفا واحدا على الاقل.`;
   if (workflowDraft.note.length > 500) return `الملاحظة تتجاوز 500 حرف.`;
   const duplicateKeys = new Set(workflowDraft.lines.map(line => returnRecordKey(line.product,line.batch)));
@@ -1312,13 +1313,73 @@ const cloudWorkflow = {
 
 async function cloudReturnsClient() {
   const client = await getReturnsFirebase();
-  const functions = await import(`https://www.gstatic.com/firebasejs/13.4.0/firebase-functions.js`);
-  const endpoint = functions.getFunctions(client.auth.app, `us-central1`);
-  return {
-    ...client,
-    session: functions.httpsCallable(endpoint, `returnsSession`),
-    submit: functions.httpsCallable(endpoint, `returnsSubmit`),
-    decide: functions.httpsCallable(endpoint, `returnsDecide`),
+  const { db, firestore: f, auth } = client;
+  const stockRef = code => f.doc(db, `returnSparkStock`, code);
+  const orderRef = id => f.doc(db, `returnSparkOrders`, id);
+  const actor = () => cloudWorkflow.member;
+  const fail = message => { throw new Error(message); };
+  const timestamp = () => f.serverTimestamp();
+  const keyFor = line => returnRecordKey(line.product,line.batch);
+  const event = (status,at) => ({status,at,name:actor().name,role:actor().role});
+  function reserve(stock, previous, next, id, revision) {
+    const used = {...stock.used};
+    for (let i=0;i<next.length;i++) {
+      const line=next[i], key=keyFor(line), item=stock.items[key];
+      if (!item || !Number.isSafeInteger(line.quantity) || line.quantity<0) fail(`الباتش غير معتمد.`);
+      const old=used[key] ?? 0, prior=previous[i]?.quantity ?? 0;
+      const value=old-prior+line.quantity;
+      if (!Number.isSafeInteger(value) || value<0 || (value>item.capacity && value>old)) fail(`الكمية تتجاوز الرصيد المتاح للباتش ${line.batch}.`);
+      used[key]=value;
+    }
+    return {used,lastOrder:id,lastRevision:revision};
+  }
+  return {...client,
+    async session() {
+      const user=auth.currentUser;
+      const snap=await f.getDocFromServer(f.doc(db,`returnPilotDevices`,user.uid));
+      const data=snap.data();
+      if (!data?.active) fail(`هذا الجهاز لسه ما تفعل للمزامنة.`);
+      const representative=clean(data.representativeName), supervisor=clean(data.supervisorName);
+      return {data:{uid:user.uid,role:data.role,representative,supervisor,name:data.displayName}};
+    },
+    async submit(data) {
+      const id=auth.currentUser.uid+`_`+data.nonce;
+      const lines=data.lines.map(({product,batch,quantity})=>({product,batch,quantity}));
+      if (!lines.length || lines.length>10) fail(`الحد الاعلى 10 باتشات في الطلب الواحد.`);
+      const keys=lines.map(keyFor);
+      if (new Set(keys).size!==keys.length) fail(`لا تكرر نفس الصنف والباتش.`);
+      return {data:await f.runTransaction(db,async tx=>{
+        const order=await tx.get(orderRef(id));
+        if(order.exists()) {
+          if(order.data().pharmacy!==data.pharmacy || order.data().type!==data.type || order.data().note!==data.note || JSON.stringify(order.data().lines)!==JSON.stringify(lines)) fail(`هذا الطلب مسجل مسبقا ببيانات مختلفة.`);
+          return {id,revision:order.data().revision};
+        }
+        const snap=await tx.get(stockRef(data.pharmacy)), stock=snap.data();
+        if(!stock || stock.rep!==actor().representative) fail(`رصيد الصيدلية غير مهيأ في Firebase.`);
+        const at=Date.now();
+        tx.update(stockRef(data.pharmacy),reserve(stock,[],lines,id,1));
+        tx.set(orderRef(id),{id,workflow:true,pharmacy:data.pharmacy,pharmacyName:stock.pharmacyName,rep:stock.rep,supervisor:stock.supervisor,
+          status:0,reason:``,type:data.type,note:data.note,lines,keys,createdAt:at,updatedAt:at,revision:1,senderUid:auth.currentUser.uid,
+          history:[event(0,at)],date:new Intl.DateTimeFormat(`en-GB`,{timeZone:`Asia/Amman`}).format(new Date(at)).replaceAll(`/`,`-`),committedAt:timestamp()});
+        return {id,revision:1};
+      })};
+    },
+    async decide(data) {
+      return {data:await f.runTransaction(db,async tx=>{
+        const snap=await tx.get(orderRef(data.id)), order=snap.data();
+        if(!order || order.revision!==data.revision) fail(`تغيرت حالة الطلب. افتحه مرة ثانية.`);
+        const target=data.target, revision=order.revision+1, at=Date.now();
+        const lines=target===0?data.lines.map(({product,batch,quantity})=>({product,batch,quantity})):order.lines;
+        if(target===0 || target===7) {
+          const stock=(await tx.get(stockRef(order.pharmacy))).data();
+          if(!stock) fail(`رصيد الصيدلية غير مهيأ.`);
+          const proposed=target===7?lines.map(line=>({...line,quantity:0})):lines;
+          tx.update(stockRef(order.pharmacy),reserve(stock,order.lines,proposed,order.id,revision));
+        }
+        tx.update(orderRef(order.id),{status:target,reason:data.reason,lines,revision,updatedAt:at,history:[...order.history,event(target,at)],committedAt:timestamp()});
+        return {id:order.id,revision};
+      })};
+    }
   };
 }
 
@@ -1349,6 +1410,7 @@ async function connectWorkflowCloud() {
   try {
     const client = await cloudReturnsClient();
     await client.auth.authStateReady();
+    if (client.auth.currentUser && !client.auth.currentUser.isAnonymous) await client.authSdk.signOut(client.auth);
     const user = client.auth.currentUser ?? (await client.authSdk.signInAnonymously(client.auth)).user;
     cloudWorkflow.uid = user.uid;
     const response = await client.session();
@@ -1403,7 +1465,7 @@ function watchCloudOrders() {
   const { db, firestore } = cloudWorkflow.client;
   const constraint = cloudOrderConstraint(member,firestore);
   if (!constraint) return;
-  const orders = firestore.query(firestore.collection(db,`returnRequestsV1`),constraint);
+  const orders = firestore.query(firestore.collection(db,`returnSparkOrders`),constraint);
   cloudWorkflow.unsubscribeOrders = firestore.onSnapshot(orders,snapshot=>{
     if (cloudWorkflow.member !== member) return;
     cloudWorkflow.orderError = ``;
@@ -1424,14 +1486,13 @@ function selectCloudBalance(code) {
   cloudWorkflow.balanceReady = false;
   const { db, firestore } = cloudWorkflow.client;
   const rep = cloudWorkflow.member.representative;
-  const balances = firestore.query(firestore.collection(db,`returnReservations`),firestore.where(`rep`,`==`,rep),firestore.where(`pharmacy`,`==`,code));
+  const balances = firestore.doc(db,`returnSparkStock`,code);
   cloudWorkflow.unsubscribeBalance = firestore.onSnapshot(balances,{includeMetadataChanges:true},snapshot=>{
     if (cloudWorkflow.balanceCode !== code || cloudWorkflow.member?.representative !== rep) return;
-    cloudWorkflow.balance = new Map(snapshot.docs.map(doc=>{
-      const item = doc.data();
-      return [returnRecordKey(item.product,item.batch),item.used];
-    }));
-    cloudWorkflow.balanceReady = !snapshot.metadata.fromCache;
+    const stock=snapshot.data();
+    cloudWorkflow.balance = new Map(Object.entries(stock?.used ?? {}));
+    cloudWorkflow.capacity = new Map(Object.entries(stock?.items ?? {}).map(([key,item])=>[key,item.capacity]));
+    cloudWorkflow.balanceReady = snapshot.exists() && stock.rep===rep && !snapshot.metadata.fromCache;
     refreshCloudBalanceFields();
   },issue=>{
     cloudWorkflow.balanceReady = false;
