@@ -9,7 +9,8 @@ service cloud.firestore {
     }
 
     function activeMember() {
-      return request.auth != null && member().active == true;
+      return request.auth != null && member().active == true
+        && (member().role != 'rep' || (member().representativeName is string && member().representativeName.size() > 0));
     }
 
     function mayReadRequest(record) {
@@ -28,6 +29,18 @@ service cloud.firestore {
 
     match /returnPilotDevices/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider == 'anonymous'
+        && resource.data.active == true && resource.data.role == 'rep'
+        && resource.data.selectionAllowed == true && resource.data.representativeName == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['representativeName','displayName','selectionAllowed'])
+        && request.resource.data.selectionAllowed == false
+        && request.resource.data.representativeName is string
+        && request.resource.data.displayName == request.resource.data.representativeName
+        && request.resource.data.representativeName in get(/databases/$(database)/documents/returnSparkConfig/representatives).data.names;
+    }
+    match /returnSparkConfig/representatives {
+      allow get: if request.auth != null && member().active == true && member().role == 'rep';
     }
 
     match /returnRequestsV1/{id} {
