@@ -2,17 +2,23 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    function member() {
-      return request.auth.token.firebase.sign_in_provider == 'anonymous'
-        ? get(/databases/$(database)/documents/returnPilotDevices/$(request.auth.uid)).data
-        : get(/databases/$(database)/documents/returnProfiles/$(request.auth.uid)).data;
+    function verifiedGoogle() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true && request.auth.token.email is string;
     }
-
+    function googleEmail() {
+      return request.auth.token.email.lower();
+    }
+    function rootAdmin() {
+      return verifiedGoogle() && googleEmail() == 'baselghanem21@gmail.com';
+    }
+    function member() {
+      return get(/databases/$(database)/documents/returnGoogleAccounts/$(googleEmail())).data;
+    }
     function activeMember() {
-      return request.auth != null && member().active == true
+      return verifiedGoogle() && member().active == true
         && (member().role != 'rep' || (member().representativeName is string && member().representativeName.size() > 0));
     }
-
     function mayReadRequest(record) {
       return activeMember() && (
         (member().role == 'rep' && record.rep == member().representativeName) ||
@@ -20,25 +26,28 @@ service cloud.firestore {
         member().role in ['head','manager','finance']
       );
     }
-
-    match /returnProfiles/{uid} {
-      allow get: if request.auth != null && request.auth.uid == uid;
+    function validGoogleAccount(a,email) {
+      return a.keys().hasOnly(['email','displayName','role','representativeName','supervisorName','active','createdAt','updatedAt','createdBy','updatedBy'])
+        && a.keys().hasAll(['email','displayName','role','representativeName','supervisorName','active','createdAt','updatedAt','createdBy','updatedBy'])
+        && a.email == email && email == email.lower() && email != 'baselghanem21@gmail.com'
+        && email.size() <= 254 && email.matches('[a-z0-9._%+-]+@[a-z0-9.-]+[.][a-z]{2,}')
+        && a.displayName is string && a.displayName.size() > 0 && a.displayName.size() <= 100
+        && a.role in ['rep','head','supervisor','manager','finance'] && a.active is bool
+        && a.representativeName is string && a.supervisorName is string
+        && (a.role == 'rep' ? a.representativeName in get(/databases/$(database)/documents/returnSparkConfig/representatives).data.names : a.representativeName == '')
+        && (a.role == 'supervisor' ? a.supervisorName in ['عبدالله الناطور','محمد طوالبه'] : a.supervisorName == '')
+        && a.updatedAt == request.time && a.updatedBy == googleEmail();
     }
-
-    match /returnPilotDevices/{uid} {
-      allow get: if request.auth != null && request.auth.uid == uid;
-      allow update: if request.auth != null && request.auth.uid == uid
-        && request.auth.token.firebase.sign_in_provider == 'anonymous'
-        && resource.data.active == true && resource.data.role == 'rep'
-        && resource.data.selectionAllowed == true && resource.data.representativeName == ''
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['representativeName','displayName','selectionAllowed'])
-        && request.resource.data.selectionAllowed == false
-        && request.resource.data.representativeName is string
-        && request.resource.data.displayName == request.resource.data.representativeName
-        && request.resource.data.representativeName in get(/databases/$(database)/documents/returnSparkConfig/representatives).data.names;
+    match /returnGoogleAccounts/{email} {
+      allow get: if rootAdmin() || (verifiedGoogle() && email == googleEmail());
+      allow list: if rootAdmin();
+      allow create: if rootAdmin() && validGoogleAccount(request.resource.data,email)
+        && request.resource.data.createdAt == request.time && request.resource.data.createdBy == googleEmail();
+      allow update: if rootAdmin() && validGoogleAccount(request.resource.data,email)
+        && request.resource.data.createdAt == resource.data.createdAt && request.resource.data.createdBy == resource.data.createdBy;
     }
     match /returnSparkConfig/representatives {
-      allow get: if request.auth != null && member().active == true && member().role == 'rep';
+      allow get: if rootAdmin() || (activeMember() && member().role == 'rep');
     }
 
     match /returnRequestsV1/{id} {
@@ -51,7 +60,7 @@ service cloud.firestore {
     }
 
     // Request, reservation and catalog writes go through the trusted backend.
-    // Spark v1: all writes require a provisioned device and an atomic order/stock transaction.
+    // All writes require a verified Google account and an atomic order/stock transaction.
     function sparkStock(code) {
       return /databases/$(database)/documents/returnSparkStock/$(code);
     }
