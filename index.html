@@ -1328,7 +1328,7 @@ if (typeof window.addEventListener === `function`) window.addEventListener(`stor
 
 const cloudWorkflow = {
   member: null, client: null, pending: false, uid: ``, unsubscribeOrders: null, unsubscribeBalance: null,
-  balanceCode: ``, balanceReady: false, balance: new Map(), orderError: ``,
+  balanceCode: ``, balanceReady: false, balance: new Map(), orderError: ``, pendingSelection: null,
 };
 
 async function cloudReturnsClient() {
@@ -1360,7 +1360,21 @@ async function cloudReturnsClient() {
       const data=snap.data();
       if (!data?.active) fail(`هذا الجهاز لسه ما تفعل للمزامنة.`);
       const representative=clean(data.representativeName), supervisor=clean(data.supervisorName);
-      return {data:{uid:user.uid,role:data.role,representative,supervisor,name:data.displayName}};
+      return {data:{uid:user.uid,role:data.role,representative,supervisor,name:data.displayName,selectionAllowed:data.selectionAllowed===true}};
+    },
+    async availableRepresentatives() {
+      const snap=await f.getDocFromServer(f.doc(db,`returnSparkConfig`,`representatives`));
+      const names=snap.data()?.names;
+      if (!Array.isArray(names) || !names.length) fail(`قائمة المندوبين غير مهيأة.`);
+      return names;
+    },
+    async bindRepresentative(name) {
+      const ref=f.doc(db,`returnPilotDevices`,auth.currentUser.uid);
+      await f.runTransaction(db,async tx=>{
+        const profile=(await tx.get(ref)).data();
+        if (!profile?.active || !profile.selectionAllowed || profile.representativeName!==``) fail(`هذا الجهاز مرتبط بمندوب مسبقا.`);
+        tx.update(ref,{representativeName:name,displayName:name,selectionAllowed:false});
+      });
     },
     async submit(data) {
       const id=auth.currentUser.uid+`_`+data.nonce;
@@ -1412,11 +1426,13 @@ function cloudErrorMessage(issue) {
 
 function cloudConnectDialog(message = ``) {
   const uid = cloudWorkflow.uid;
+  const choices=cloudWorkflow.pendingSelection;
   const body = `<div class="stack">
     <p>اتصل بمساحة العمل المشتركة باستخدام جهاز مفعل. الحسابات الدائمة تبقى للمرحلة الاخيرة.</p>
     ${message ? `<p class="reason" role="status">${escapeHtml(message)}</p>` : ``}
     ${uid ? field(`معرف الجهاز للتفعيل`, `<input readonly id="cloud-device-id" dir="ltr" value="${escapeHtml(uid)}">`) : ``}
-    <div class="actions">${button(uid ? `تحقق من التفعيل` : `اتصال بـ Firebase`, `connect-cloud`, `primary`, `ArrowLeft`, cloudWorkflow.pending ? `disabled` : ``)}
+    ${choices ? field(`اختر اسم المندوب لهذا الجهاز`, `<select id="cloud-rep-choice"><option value="">اختر المندوب</option>${choices.map(name=>`<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join(``)}</select>`) : ``}
+    <div class="actions">${button(choices ? `تثبيت المندوب والدخول` : uid ? `تحقق من التفعيل` : `اتصال بـ Firebase`, `connect-cloud`, `primary`, `ArrowLeft`, cloudWorkflow.pending ? `disabled` : ``)}
       ${uid ? button(`نسخ المعرف`, `copy-cloud-id`, `secondary`, `ClipboardList`) : ``}</div></div>`;
   if (modal.open) modal.close();
   dialog(`مزامنة الطلبات بين الاجهزة`,body);
@@ -1424,6 +1440,8 @@ function cloudConnectDialog(message = ``) {
 
 async function connectWorkflowCloud() {
   if (cloudWorkflow.pending || cloudWorkflow.member) return;
+  const picked=cloudWorkflow.pendingSelection ? $(`#cloud-rep-choice`)?.value : null;
+  if (cloudWorkflow.pendingSelection && !picked) { cloudConnectDialog(`اختر اسم المندوب اولا.`); return; }
   cloudWorkflow.pending = true;
   cloudConnectDialog(`جاري التحقق من الجهاز...`);
   let message = ``;
@@ -1433,7 +1451,19 @@ async function connectWorkflowCloud() {
     if (client.auth.currentUser && !client.auth.currentUser.isAnonymous) await client.authSdk.signOut(client.auth);
     const user = client.auth.currentUser ?? (await client.authSdk.signInAnonymously(client.auth)).user;
     cloudWorkflow.uid = user.uid;
-    const response = await client.session();
+    let response = await client.session();
+    if (response.data.role===`rep` && !response.data.representative && response.data.selectionAllowed) {
+      const names=await client.availableRepresentatives();
+      if (!picked) {
+        cloudWorkflow.pendingSelection=names;
+        message=`اختر المندوب المسؤول. سيبقى الجهاز مرتبطا به حتى يقوم المدير بتغييره.`;
+        return;
+      }
+      if (!names.includes(picked)) throw new Error(`اسم المندوب غير معتمد.`);
+      await client.bindRepresentative(picked);
+      response=await client.session();
+    }
+    cloudWorkflow.pendingSelection=null;
     enterWorkflowCloud(client,response.data);
   } catch (issue) {
     message = cloudErrorMessage(issue);
