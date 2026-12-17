@@ -73,6 +73,30 @@ dialog{border:0;color:var(--ink);box-shadow:0 24px 48px #0b3b3250}dialog::backdr
 
 .google-login{width:100%;min-height:56px;background:#fff;color:#213a39;border:1px solid #cddedb;display:flex;align-items:center;justify-content:center;gap:14px;font-weight:800;box-shadow:0 8px 25px #143b3610}.google-login:hover{border-color:#099999;background:#f1faf9}.google-g{font:800 26px Arial,sans-serif;color:#4285f4;direction:ltr}.google-login:disabled{opacity:.55;cursor:wait}
 
+/* Full-viewport return detail page; a single scrolling content area. */
+.drawer{position:fixed;inset:0;margin:0;width:100%;height:100dvh;max-width:none;max-height:none;border-radius:0;box-shadow:none;background:var(--bg,#f4f7f5);padding:0}
+.drawer[open]{animation:return-detail-in .22s ease-out;display:flex;flex-direction:column}
+@keyframes return-detail-in{from{opacity:.55;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.drawer .dialog-header{flex:0 0 auto;background:#fff;padding:20px clamp(18px,3.2vw,54px)}
+.return-detail-header h2{margin:0 0 5px;line-height:1.5;font-size:clamp(18px,2vw,27px)}
+.return-detail-header>div{min-width:0}
+.return-detail-id{display:block;overflow-wrap:anywhere;color:var(--muted);font-size:12px}
+.return-detail-header>.btn{flex-shrink:0}
+.drawer .dialog-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:stretch;gap:18px;padding:clamp(16px,3vw,42px) clamp(18px,3.2vw,54px);overflow:auto}
+.drawer .dialog-body>*{flex-shrink:0}
+.drawer .dialog-body>.actions.spread{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 18px}
+.drawer .dialog-body>.two-fields{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 20px}
+.drawer .table-wrap{max-height:none;height:auto;min-height:0;overflow-x:auto;overflow-y:visible;border-radius:12px;background:#fff;border:1px solid var(--line)}
+.drawer .table-wrap table{width:100%;table-layout:auto}
+.drawer .table-wrap th,.drawer .table-wrap td{padding:15px 13px}
+.drawer .stepper{grid-template-columns:repeat(4,minmax(0,1fr));padding:22px 10px;background:#fff;border:1px solid var(--line)}
+.drawer .stepper>div{font-size:13px}
+.drawer .decision{flex:0 0 auto;padding:15px clamp(18px,3.2vw,54px);background:#fff;max-height:32dvh;overflow:auto;box-shadow:0 -6px 22px #123b3009}
+.return-detail-edit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(335px,100%),1fr));gap:14px}
+.return-detail-edit-grid>.sub-card{background:#fff;border:1px solid var(--line);margin:0}
+@media(max-width:600px){.drawer .dialog-header{padding:12px 15px}.return-detail-header>.btn{font-size:12px;padding:8px 10px}.drawer .dialog-body{padding:13px;gap:12px}.drawer .stepper{padding:16px 5px}.drawer .stepper>div{font-size:10px}.drawer .decision{padding:10px 13px}.drawer .table-wrap td{padding:9px 12px}}
+@media(prefers-reduced-motion:reduce){.drawer[open]{animation:none}}
+
 </style>
 </head>
 <body>
@@ -994,7 +1018,7 @@ function receiptDay(order) {
 }
 function displayDay(day) {return /^\d{4}-\d{2}-\d{2}$/u.test(day??``)?day.split(`-`).reverse().join(`-`):`غير مسجل`;}
 function resolvedExpiry(order,line) {
-  return line.expiry || recordsForReturn(order.rep,order.pharmacy).get(returnRecordKey(line.product,line.batch))?.expiry || ``;
+  return line.expiry || recordsForReturn(order.rep,order.pharmacy).get(returnRecordKey(line.product,line.batch))?.expiry || (cloudWorkflow.balanceCode===order.pharmacy?cloudWorkflow.expiry?.get(returnRecordKey(line.product,line.batch)):``) || ``;
 }
 function batchCondition(expiry,damaged,day) {
   const expired=Boolean(expiry&&day&&expiry<=day);
@@ -1385,13 +1409,13 @@ function openWorkflowOrder(order) {
   const edit=(state.role===`rep`&&order.status===5)||canEditWorkflowQuantities(order)||canAllocateLegacy(order);
   openRequest={order,status:order.status,lines:order.lines.map(line=>({...line}))};
   if(edit && !canAllocateLegacy(order)) selectCloudBalance(order.pharmacy,order.rep);
-  drawer.innerHTML = `<header class="dialog-header"><div><h2 id="drawer-title">طلب المرتجع <bdi>${requestLabel(order.id)}</bdi></h2><small>${escapeHtml(workflowTicket(order))}</small></div>${iconButton(`اغلاق التفاصيل`,`close-drawer`,`X`)}</header>
+  drawer.innerHTML = `<header class="dialog-header return-detail-header"><div><h2 id="drawer-title">تفاصيل المرتجع - ${escapeHtml(workflowTicket(order))}</h2><small class="return-detail-id"><bdi>${escapeHtml(requestLabel(order.id))}</bdi></small></div>${button(`العودة للقائمة`,`close-drawer`,`secondary`,`ArrowLeft`)}</header>
     <div class="dialog-body"><div class="actions spread">${statusBadge(order.status)}<small>عند مين: ${escapeHtml(currentApproval(order))}</small></div><div class="actions spread"><small>تاريخ الاستلام: ${displayDay(receiptDay(order))}</small>${order.status!==8?button(`تنزيل السند PDF`,`download-return-pdf`,`secondary`,`Download`):``}</div>${progressTracker(order)}
     <div class="two-fields"><div><small>المندوب</small><div>${escapeHtml(order.rep)}</div></div><div><small>المشرف</small><div>${escapeHtml(order.supervisor || `غير محدد`)}</div></div></div>
     ${order.reason ? `<p class="reason">${escapeHtml(order.reason)}</p>` : ``}
     ${order.note ? `<div class="sub-card"><strong>ملاحظة المندوب</strong><p>${escapeHtml(order.note)}</p></div>` : ``}
-    <h3>اصناف المرتجع</h3>${edit ? openRequest.lines.map((line,index)=>renderWorkflowEdit(order,line,index)).join(``)
-      : table([`الصنف`,`الباتش`,`تاريخ الانتهاء`,`الحالة`,`الكمية`,`البونص`,`المجموع`],order.lines.map(line=>[escapeHtml(line.product),`<bdi>${escapeHtml(line.batch)}</bdi>`,displayDay(resolvedExpiry(order,line)),lineCondition(order,line),splitValid(line)?line.paid:`غير موزعة`,splitValid(line)?line.bonus:`—`,line.quantity]))}${Array.isArray(order.history)&&order.history.length?`<h3>سجل الاجراءات</h3>${table([`الحالة`,`المسؤول`,`التاريخ والوقت`],order.history.map(e=>[escapeHtml(statuses[e.status]??`غير محدد`),escapeHtml(e.name??``),escapeHtml(new Intl.DateTimeFormat(`en-GB`,{timeZone:`Asia/Amman`,dateStyle:`short`,timeStyle:`short`}).format(new Date(e.at)))]))}`:``}</div>
+    <h3>اصناف المرتجع</h3>${edit ? `<div class="return-detail-edit-grid">${openRequest.lines.map((line,index)=>renderWorkflowEdit(order,line,index)).join(``)}</div>`
+      : table([`الصنف`,`الباتش`,`تاريخ الانتهاء`,`الحالة`,`الكمية`,`البونص`,`المجموع`],order.lines.map(line=>[escapeHtml(line.product),`<bdi>${escapeHtml(line.batch)}</bdi>`,displayDay(resolvedExpiry(order,line)),lineCondition(order,line),splitValid(line)?line.paid:`غير موزعة`,splitValid(line)?line.bonus:`—`,line.quantity]))}</div>
     <footer class="decision">${workflowDecisionDock(order)}</footer>`;
   drawer.showModal();
   if(edit) refreshWorkflowEditControls();
@@ -2227,7 +2251,7 @@ function queuePage() {
   const role = selectedRole();
   return `${hero(role.title, role.description, role.icon)}
     <div class="kpis">${kpi(`جميع المرتجعات`,all.length,`ClipboardList`,`blue`)}${kpi(state.role===`finance`?`قيد المعالجة`:`بانتظار قراري`,pending.length,`Inbox`,`gold`)}${kpi(`المعتمدة`,all.filter(o=>o.status===6).length,`CircleCheck`,``)}</div>
-    <section class="card"><header class="card-header">${sectionTitle(`قائمة السندات`, ``, `ClipboardList`)}</header>${tabs(groups.map(([label, orders]) => [label, orders.length]))}
+    <section class="card"><header class="card-header">${sectionTitle(`قائمة السندات`, ``, `ClipboardList`)}${state.role===`head`&&cloudWorkflow.member?.role===`head`?button(`تنزيل جميع المرتجعات Excel`,`export-workflow-excel`,`primary`,`Download`):``}</header>${tabs(groups.map(([label, orders]) => [label, orders.length]))}
     <div class="card-body"><div class="request-toolbar"><div class="input-wrap">${icon(`Search`)}<input type="search" id="queue-search" aria-label="بحث في السندات" placeholder="ابحث برقم السند او الصيدلية" value="${escapeHtml(state.filter)}"></div>
 </div><div id="queue-table">${queueTable()}</div></div></section>`;
 }
@@ -2440,16 +2464,24 @@ function startUploadTimer() {
   }, 145);
 }
 
-function downloadWorkbook(rows) {
+function downloadWorkbook(rows, filename = `Returns_Demo.xlsx`) {
   const encode = new TextEncoder();
-  const xml = text => escapeHtml(text).replaceAll(`&#39;`, `&apos;`);
-  const cells = rows.map((row,index) => `<row r="${index+1}">${row.map(value => typeof value === `number` ? `<c><v>${value}</v></c>` : `<c t="inlineStr"><is><t>${xml(value)}</t></is></c>`).join(``)}</row>`).join(``);
+  const xml = text => escapeHtml(String(text??``).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/gu,``)).replaceAll(`&#39;`, `&apos;`);
+  const columnName = n=>{let a=``;for(n++;n>0;n=Math.floor((n-1)/26))a=String.fromCharCode(65+(n-1)%26)+a;return a;};
+  const size=Math.max(1,rows[0]?.length??1);
+  const last=`${columnName(size-1)}${Math.max(1,rows.length)}`;
+  const cells=rows.map((row,index)=>`<row r="${index+1}"${index===0?` ht="28" customHeight="1"`:``}>${row.map((value,c)=>{
+    const ref=`${columnName(c)}${index+1}`, style=index===0?`1`:`0`;
+    return value===null||value===undefined?`<c r="${ref}" s="${style}"/>`:typeof value===`number`&&Number.isFinite(value)?`<c r="${ref}" s="${style}"><v>${value}</v></c>`:`<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xml(value)}</t></is></c>`;
+  }).join(``)}</row>`).join(``);
+  const cols=Array.from({length:size},(_,i)=>{let width=12;for(const row of rows)width=Math.max(width,Math.min(56,String(row[i]??``).length+3));return `<col min="${i+1}" max="${i+1}" width="${width}" customWidth="1"/>`;}).join(``);
   const files = {
-    '[Content_Types].xml': `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`,
+    '[Content_Types].xml': `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
     '_rels/.rels': `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-    'xl/workbook.xml': `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Returns" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-    'xl/_rels/workbook.xml.rels': `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
-    'xl/worksheets/sheet1.xml': `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"/></sheetViews><sheetData>${cells}</sheetData></worksheet>`,
+    'xl/workbook.xml': `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="المرتجعات" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+    'xl/styles.xml': `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF087F7E"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
+    'xl/worksheets/sheet1.xml': `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:${last}"/><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${cells}</sheetData><autoFilter ref="A1:${last}"/></worksheet>`,
   };
   const parts = [], directory = [];
   let offset = 0, directorySize = 0;
@@ -2481,9 +2513,42 @@ function downloadWorkbook(rows) {
   const url = URL.createObjectURL(new Blob([...parts,...directory,end.bytes],{type:`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`}));
   const anchor = document.createElement(`a`);
   anchor.href = url;
-  anchor.download = `Returns_Demo.xlsx`;
+  anchor.download = filename;
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url),3000);
+}
+
+let workflowExportBusy=false;
+async function exportWorkflowExcel(){
+  if(workflowExportBusy||cloudWorkflow.member?.role!==`head`||state.role!==`head`)return;
+  const orders=visibleWorkflowOrders().filter(o=>o.status!==8);
+  if(!orders.length){notify(`لا توجد مرتجعات مكتملة الحفظ للتنزيل.`);return;}
+  workflowExportBusy=true;notify(`جاري تجهيز ملف المرتجعات...`);
+  try{
+    const {db,firestore}=cloudWorkflow.client,expiryByPharmacy=new Map();
+    const missing=[...new Set(orders.filter(o=>o.lines.some(l=>!resolvedExpiry(o,l))).map(o=>o.pharmacy))];
+    for(const code of missing){
+      try{
+        const snap=await firestore.getDocFromServer(firestore.doc(db,`returnSparkStock`,code));
+        expiryByPharmacy.set(code,snap.data()?.items??{});
+      }catch{expiryByPharmacy.set(code,{});}
+    }
+    if(cloudWorkflow.member?.role!==`head`||state.role!==`head`)return;
+    const asTime=value=>{const date=value?.toDate?value.toDate():new Date(value??NaN);return Number.isFinite(date.getTime())?new Intl.DateTimeFormat(`en-GB`,{timeZone:`Asia/Amman`,dateStyle:`short`,timeStyle:`short`}).format(date):``;};
+    const headers=[`رقم المرتجع`,`تاريخ الاستلام`,`كود الصيدلية`,`اسم الصيدلية`,`المندوب`,`المشرف`,`حالة المرتجع`,`مرحلة الموافقة`,`نوع المرتجع`,`الصنف`,`رقم الباتش`,`تاريخ الانتهاء`,`حالة الباتش`,`تالف`,`الكمية المباعة`,`البونص`,`اجمالي الكمية`,`حالة توزيع الكمية`,`ملاحظة المندوب`,`سبب القرار`,`تاريخ اخر تحديث`,`اخر مسؤول`,`تاريخ الاعتماد النهائي`];
+    const rows=orders.flatMap(o=>{
+      const last=o.history?.at(-1),approved=o.status===6?[...(o.history??[])].reverse().find(e=>e.status===6):null;
+      return o.lines.map(l=>{
+        const expiry=resolvedExpiry(o,l)||expiryByPharmacy.get(o.pharmacy)?.[returnRecordKey(l.product,l.batch)]?.expiry||``;
+        const split=splitValid(l);
+        return [requestLabel(o.id),receiptDay(o),String(o.pharmacy??``),workflowTicket(o),o.rep,o.supervisor??``,statuses[o.status]??``,currentApproval(o),orderCondition(o),l.product,String(l.batch??``),expiry,batchCondition(expiry,l.damaged,receiptDay(o)),typeof l.damaged===`boolean`?(l.damaged?`نعم`:`لا`):`غير محدد`,split?l.paid:null,split?l.bonus:null,l.quantity,split?`موزعة`:`غير موزعة`,o.note??``,o.reason??``,asTime(o.updatedAt),last?.name??``,asTime(approved?.at)];
+      });
+    });
+    downloadWorkbook([headers,...rows],`DAD_Returns_${ammanDay()}.xlsx`);
+    const unknown=rows.filter(r=>!r[11]).length;
+    notify(`تم تنزيل ${orders.length} مرتجع - ${rows.length} باتش.${unknown?` ${unknown} باتش بدون تاريخ انتهاء متاح.`:``}`);
+  }catch(error){notify(error.message||`تعذر تجهيز ملف Excel.`);}
+  finally{workflowExportBusy=false;}
 }
 
 function exportOrders() {
@@ -2591,6 +2656,7 @@ const actions = {
     dialog(title, `<form id="reason-form" data-target="${status}" class="stack">${status === 7 ? `<p class="reason">الغاء المرتجع يحرر جميع الكميات المحجوزة لهذا السند، ويحتفظ بسجل العملية.</p>` : ``}${field(`سبب القرار`,`<textarea id="decision-reason" required maxlength="500" autofocus></textarea>`)}<div id="reason-count" class="counter" dir="ltr">0 / 500</div><div class="actions"><button id="confirm-decision" type="submit" class="btn ${status === 7 ? `danger` : `warning`}" disabled>تاكيد القرار</button>${button(`الغاء`,`close-modal`)}</div></form>`);
   },
   export: exportOrders,
+  'export-workflow-excel': exportWorkflowExcel,
   scope: ({role}) => dialog(`نطاق الحساب`,`<form id="scope-form" class="stack" data-role="${role}">${field(`نطاق المعاينة`,`<select name="scope">${[`عمان`,`الزرقاء`,`جميع المناطق`].map(scope => `<option ${(state.accountScopes[role] ?? `عمان`) === scope ? `selected` : ``}>${scope}</option>`).join(``)}</select>`)}<button class="btn primary" type="submit" ${state.verified.has(`admin`) ? `` : `disabled`}>حفظ نطاق المعاينة</button></form>`),
   'start-upload': () => {
     if (!state.verified.has(`admin`) || !state.selectedFile || state.uploadJob) return;
