@@ -6,7 +6,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const index=[path.join(__dirname,'../index.html'),path.join(__dirname,'../../index.html')].find(p=>fs.existsSync(p));
 const source=fs.readFileSync(index,'utf8');
-const code=source.slice(source.indexOf('const cloudWorkflow ='),source.indexOf('function cloudErrorMessage'));
+const code=source.slice(source.indexOf('function makeGroupedReturns('),source.indexOf('function cloudErrorMessage'));
 const key=JSON.stringify(['A','B']);
 function setup(){
   let pending=Promise.resolve();
@@ -48,7 +48,7 @@ test('Spark client atomic stock contention, rejection and approval ledger',async
   await edit(head,1,8,6,2);
   assert.equal(store.get('returnSparkStock/P').used[key],8);
   await head.decide({id:next.id,revision:2,target:1,reason:''});
-  await assert.rejects(edit(head,3,9,6,3));
+  // Head now has authority at every approval stage.
   await edit(supervisor,3,6,4,2);
   assert.equal(store.get('returnSparkStock/P').used[key],6);
   await supervisor.decide({id:next.id,revision:4,target:2,reason:''});
@@ -67,4 +67,30 @@ test('Spark client atomic stock contention, rejection and approval ledger',async
   assert.equal(store.get('returnSparkStock/P').used[key],7);
   assert.deepEqual(store.get('returnSparkOrders/'+next.id).lines,[{product:'A',batch:'B',quantity:7,paid:5,bonus:2}]);
   await assert.rejects(manager.decide({id:next.id,revision:8,editOnly:true,allocationOnly:true,lines:[{product:'A',batch:'B',quantity:7,paid:6,bonus:1}],reason:''}));
+  await head.decide({id:next.id,revision:8,target:7,reason:'cancel approved'});
+  assert.equal(store.get('returnSparkStock/P').used[key],0);
+  await head.decide({id:next.id,revision:9,target:6,reason:''});
+  assert.equal(store.get('returnSparkStock/P').used[key],7);
+  await head.decide({id:next.id,revision:10,target:1,reason:''});
+  assert.equal(store.get('returnSparkStock/P').used[key],7);
+  assert.equal(store.get('returnSparkOrders/'+next.id).status,1);
+});
+
+test('Head can approve, cancel and restore a grouped return without duplicate reservations',async()=>{
+  const {store,device}=setup();
+  const rep=await device('rep','rep'),head=await device('head','head');
+  const stock=store.get('returnSparkStock/P');
+  const lines=Array.from({length:11},(_,i)=>({product:'A',batch:String(i),quantity:3,paid:2,bonus:1,expiry:'2026-12-01',damaged:false}));
+  for(const l of lines)stock.items[JSON.stringify([l.product,l.batch])]={product:l.product,batch:l.batch,capacity:10,expiry:l.expiry};
+  const {data}=await rep.submit({nonce:'large',pharmacy:'P',type:'حسب حالة الباتش',note:'',lines});
+  const get=()=>store.get('returnSparkGroups/'+data.id);
+  const used=()=>lines.reduce((n,l)=>n+(store.get('returnSparkStock/P').used[JSON.stringify([l.product,l.batch])]??0),0);
+  assert.equal(used(),33);
+  await head.decide({grouped:true,id:data.id,revision:get().revision,target:6,reason:''});
+  assert.equal(get().status,6);
+  await head.decide({grouped:true,id:data.id,revision:get().revision,target:7,reason:'cancel'});
+  assert.equal(get().status,7);assert.equal(used(),0);
+  await head.decide({grouped:true,id:data.id,revision:get().revision,target:2,reason:''});
+  assert.equal(get().status,2);assert.equal(used(),33);
+  assert.equal(store.get('returnSparkStock/P').groupLock,'');
 });
