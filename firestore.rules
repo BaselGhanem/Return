@@ -62,10 +62,18 @@ service cloud.firestore {
       return {'status':o.status,'at':o.updatedAt,'name':member().displayName,'role':member().role};
     }
     function validSplit(line) {
-      return line.keys().hasOnly(['product','batch','quantity','paid','bonus'])
+      return line.keys().hasOnly(['product','batch','quantity','paid','bonus','expiry','damaged'])
         && line.keys().hasAll(['product','batch','quantity','paid','bonus'])
         && line.paid is int && line.paid >= 0 && line.bonus is int && line.bonus >= 0
         && line.quantity is int && line.quantity > 0 && line.quantity == line.paid + line.bonus;
+    }
+    function batchMetadataOK(line, previous, item, i) {
+      return previous.size() == 0
+        ? (line.keys().hasAll(['expiry','damaged']) && line.damaged is bool
+          && line.expiry is string && line.expiry.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && line.expiry == item.expiry)
+        : (line.get('expiry',null) == previous[i].get('expiry',null)
+          && line.get('damaged',null) == previous[i].get('damaged',null));
     }
     function lineOK(o, previous, oldStock, newStock, i) {
       let k = o.keys[i];
@@ -76,6 +84,7 @@ service cloud.firestore {
       let qty = o.status == 7 ? 0 : line.quantity;
       let nextUsed = newStock.used.get(k, -1);
       return (validSplit(line) || (o.status == 7 && line.keys().hasOnly(['product','batch','quantity'])))
+        && batchMetadataOK(line,previous,item,i)
         && line.product == item.product && line.batch == item.batch
         && line.quantity is int && line.quantity > 0
         && oldUsed is int && oldUsed >= oldQty
@@ -110,7 +119,7 @@ service cloud.firestore {
         && o.reason is string && o.reason.size() <= 500
         && o.note is string && o.note.size() <= 500
         && o.updatedAt is int && o.committedAt == request.time
-        && o.type in ['بضاعة جيدة','منتهية الصلاحية'];
+        && o.type in ['بضاعة جيدة','منتهية الصلاحية','حسب حالة الباتش'];
     }
     function sparkTransition(before, after) {
       let role = member().role;
@@ -135,6 +144,7 @@ service cloud.firestore {
       let next = after.lines[i];
       return validSplit(next) && next.product == old.product && next.batch == old.batch
         && next.quantity == old.quantity
+        && next.diff(old).affectedKeys().hasOnly(['paid','bonus'])
         && (!old.keys().hasAny(['paid','bonus']) || next == old);
     }
     function optionalLegacyLine(before, after, i) {
@@ -167,13 +177,14 @@ service cloud.firestore {
       allow list: if mayReadRequest(resource.data);
       allow create: if activeMember() && member().role == 'rep'
         && id.matches(request.auth.uid + '_[a-zA-Z0-9-]+')
-        && request.resource.data.keys().hasOnly(['id','workflow','pharmacy','pharmacyName','rep','supervisor','status','reason','type','note','lines','keys','createdAt','updatedAt','revision','senderUid','history','date','committedAt'])
+        && request.resource.data.keys().hasOnly(['id','workflow','pharmacy','pharmacyName','rep','supervisor','status','reason','type','note','lines','keys','createdAt','updatedAt','revision','senderUid','history','date','receivedAt','committedAt'])
         && request.resource.data.id == id && request.resource.data.workflow == true
         && request.resource.data.senderUid == request.auth.uid
         && request.resource.data.rep == member().representativeName
         && request.resource.data.status == 0 && request.resource.data.revision == 1
         && request.resource.data.reason == '' && request.resource.data.createdAt == request.resource.data.updatedAt
-        && request.resource.data.date is string
+        && request.resource.data.date is string && request.resource.data.receivedAt == request.time
+        && request.resource.data.type == 'حسب حالة الباتش'
         && shape(request.resource.data)
         && request.resource.data.history == [actorEvent(request.resource.data)]
         && validatesStock(request.resource.data, []);
