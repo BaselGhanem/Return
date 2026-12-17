@@ -71,6 +71,8 @@ dialog{border:0;color:var(--ink);box-shadow:0 24px 48px #0b3b3250}dialog::backdr
 .expiry-chip{display:inline-block;background:#edf5f7;color:#285768;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700}
 .expired-chip{background:#fceae7;color:#a23828}
 
+.google-login{width:100%;min-height:56px;background:#fff;color:#213a39;border:1px solid #cddedb;display:flex;align-items:center;justify-content:center;gap:14px;font-weight:800;box-shadow:0 8px 25px #143b3610}.google-login:hover{border-color:#099999;background:#f1faf9}.google-g{font:800 26px Arial,sans-serif;color:#4285f4;direction:ltr}.google-login:disabled{opacity:.55;cursor:wait}
+
 </style>
 </head>
 <body>
@@ -502,7 +504,7 @@ document.addEventListener(`input`, event => {
   }
 });
 
-const loginMenu = { mode: `preview`, open: false, query: ``, active: -1, selection: null, pending: false };
+const loginMenu = { mode: `account`, open: false, query: ``, active: -1, selection: null, pending: false };
 
 function loginAccounts() {
   const representatives = Array.from(salesScope.index).sort(([a], [b]) => scopeOrder.compare(a, b))
@@ -538,8 +540,6 @@ function loginAccountOptions() {
 }
 
 function login() {
-  const selected = loginMenu.selection;
-  const preview = loginMenu.mode === `preview`;
   return `<main class="login login-experience">
     <section class="login-brand login-identity">
       <div class="login-brand-content">${brand()}
@@ -548,31 +548,13 @@ function login() {
       <div class="login-art" aria-hidden="true"><span></span><span></span><span></span><i>${icon(`PackageCheck`)}</i></div>
       <div class="login-brand-footer" aria-hidden="true"><span></span><bdi>DAR AL DAWA</bdi></div>
     </section>
-    <section class="login-side login-entry">
-      <div class="login-panel"><div class="login-panel-mark">${icon(`ShieldCheck`)}</div>
-        <header><h2>تسجيل الدخول</h2><p>${preview ? `اختر اسمك او دورك لفتح مساحة العمل.` : `ادخل بيانات حسابك لفتح مساحة العمل.`}</p></header>
-        ${preview ? `<form id="login-form" class="login-form">
-          <label class="field-label" id="login-account-label">الحساب</label>
-          <div class="login-picker">
-            <button type="button" id="login-trigger" class="login-trigger" data-action="login-toggle" aria-haspopup="listbox" aria-expanded="${loginMenu.open}" aria-labelledby="login-account-label login-trigger-text" aria-controls="login-options">
-              <span class="login-option-icon">${icon(selected ? roles[selected.role].icon : `UserRound`)}</span>
-              <span class="login-option-text" id="login-trigger-text"><strong>${selected ? escapeHtml(selected.name) : `اختر حسابا`}</strong>${selected ? `<small>${escapeHtml(selected.note)}</small>` : ``}</span>
-              <span class="login-chevron">${icon(`ChevronDown`)}</span>
-            </button>
-            <div id="login-popover" class="login-popover" ${loginMenu.open ? `` : `hidden`}>
-              <div class="input-wrap">${icon(`Search`)}<input type="search" id="login-search" role="combobox" aria-label="ابحث عن حساب او دور" aria-controls="login-options" aria-expanded="true" autocomplete="off" placeholder="ابحث عن حساب او دور" value="${escapeHtml(loginMenu.query)}"></div>
-              <div id="login-options" class="login-options" role="listbox" aria-label="حسابات المعاينة">${loginAccountOptions()}</div>
-              <small id="login-source-state" class="login-source-state" role="status">${loginSourceStatus()}</small>
-            </div>
-          </div>
-          <button type="submit" id="login-submit" class="btn primary login-submit" ${selected && !loginMenu.pending ? `` : `disabled`}><span>دخول</span>${icon(`ArrowLeft`)}</button>
-        </form>` : firebaseLoginForm()}
-        <div class="login-mode-switch">${button(`مزامنة Firebase`,`cloud-dialog`,`secondary`,`Users`)}</div>
-        <p class="login-footnote">${icon(preview ? `PanelsTopLeft` : `LockKeyhole`)}${preview ? `الدخول مبدئيا بدون كلمة مرور.` : `مساحة العمل تفتح حسب صلاحية حسابك.`}</p>
-        ${useFirebaseAccounts ? `<div class="login-mode-switch">${button(preview ? `الرجوع لتسجيل الدخول` : `معاينة الواجهات`, `login-mode`, `secondary`, preview ? `LogIn` : `PanelsTopLeft`, `data-mode="${preview ? `account` : `preview`}" ${firebaseSession.pending ? `disabled` : ``}`)}</div>` : ``}
-      </div>
-    </section>
-  </main>`;
+    <section class="login-side login-entry"><div class="login-panel">
+      <div class="login-panel-mark">${icon(`ShieldCheck`)}</div>
+      <header><h2>تسجيل الدخول</h2><p>استخدم حساب Google المعتمد لفتح مساحة عملك.</p></header>
+      ${firebaseSession.error?`<p class="reason login-error" role="alert">${escapeHtml(firebaseSession.error)}</p>`:``}
+      <button class="btn google-login" data-action="google-login" ${firebaseSession.pending?`disabled`:``}><span class="google-g" aria-hidden="true">G</span>تسجيل الدخول باستخدام Google</button>
+      <p class="login-footnote">${icon(`LockKeyhole`)}الدخول للحسابات المصرح لها فقط</p>
+    </div></section></main>`;
 }
 
 function firebaseLoginForm() {
@@ -654,14 +636,7 @@ function chooseLoginAccount(index) {
   $(`#login-submit`)?.focus();
 }
 
-function showLogin(mode = `preview`) {
-  if (firebaseSession.profile) return signOutFirebase();
-  if (cloudWorkflow.member) disconnectWorkflowCloud();
-  Object.assign(loginMenu, { mode, open: false, query: ``, active: -1, pending: false });
-  state.screen = `login`;
-  render();
-  if (mode === `preview`) loadSalesScope();
-}
+function showLogin() { return googleLogout(); }
 
 async function beginLogin() {
   const account = loginMenu.selection;
@@ -724,7 +699,8 @@ document.addEventListener(`click`, event => {
   if (loginMenu.open && !event.target.closest(`.login-picker`)) toggleLoginMenu(false);
 });
 
-const useFirebaseAccounts = false;
+const useFirebaseAccounts = true;
+const rootGoogleAdmin = `baselghanem21@gmail.com`;
 const firebaseConfig = {
   apiKey: `AIzaSyCX-VfMPKDh1CgPOEsaAhqiFZ45VCnuYZs`,
   authDomain: `returns-e8fce.firebaseapp.com`,
@@ -892,6 +868,52 @@ async function signOutFirebase() {
   } finally {
     firebaseSession.pending = false;
   }
+}
+
+let unsubscribeGoogleProfile=null;
+async function googleWorkspace(interactive=false) {
+  if(firebaseSession.pending||cloudWorkflow.member)return;
+  firebaseSession.pending=true;firebaseSession.error=``;render();showFirebaseLoader(`جاري التحقق من حساب Google والصلاحيات`);
+  let client;
+  try {
+    client=await cloudReturnsClient();
+    await client.auth.authStateReady();
+    let user=client.auth.currentUser;
+    if(interactive){
+      if(user)await client.authSdk.signOut(client.auth);
+      await client.authSdk.setPersistence(client.auth,client.authSdk.browserLocalPersistence);
+      const provider=new client.authSdk.GoogleAuthProvider();
+      provider.setCustomParameters({prompt:`select_account`});
+      user=(await client.authSdk.signInWithPopup(client.auth,provider)).user;
+    }
+    if(!user)return;
+    const token=await user.getIdTokenResult();
+    if(token.signInProvider!==`google.com`||!user.emailVerified||!user.email){await client.authSdk.signOut(client.auth);return;}
+    if(user.email.toLowerCase()===rootGoogleAdmin){window.location.assign(`Admin.html`);return;}
+    const response=await client.session();
+    cloudWorkflow.uid=user.uid;
+    enterWorkflowCloud(client,response.data);
+    unsubscribeGoogleProfile?.();
+    const profileRef=client.firestore.doc(client.db,`returnGoogleAccounts`,user.email.toLowerCase());
+    unsubscribeGoogleProfile=client.firestore.onSnapshot(profileRef,snapshot=>{
+      const data=snapshot.data();
+      if(!cloudWorkflow.member)return;
+      const m=cloudWorkflow.member;
+      if(!data?.active||data.role!==m.role||(data.representativeName??``)!==m.representative||(data.supervisorName??``)!==m.supervisor||data.displayName!==m.name){
+        googleLogout(`تم تغيير صلاحية الحساب. سجل الدخول مجددا.`);
+      }
+    },()=>googleLogout(`تعذر التحقق من صلاحية حسابك.`));
+  }catch(error){
+    firebaseSession.error=error.code===`auth/popup-closed-by-user`?`تم الغاء تسجيل الدخول.`:error.code===`auth/unauthorized-domain`?`نطاق الموقع غير مضاف الى Firebase Authentication.`:error.code===`auth/operation-not-allowed`?`تسجيل Google غير مفعل في Firebase.`:error.message||firebaseLoginMessage(error.code);
+    if(client?.auth.currentUser)try{await client.authSdk.signOut(client.auth);}catch{}
+  }finally{firebaseSession.pending=false;app.removeAttribute(`aria-busy`);if(!cloudWorkflow.member)render();}
+}
+async function googleLogout(message=``){
+  unsubscribeGoogleProfile?.();unsubscribeGoogleProfile=null;
+  disconnectWorkflowCloud();state.screen=`login`;loginMenu.mode=`account`;
+  modal.close();drawer.close();firebaseSession.error=message;
+  render();
+  try{const client=await getReturnsFirebase();await client.authSdk.signOut(client.auth);}catch{notify(`تعذر تسجيل الخروج من Google. حاول مجددا.`);}
 }
 
 const workflowStorageKey = `dar-al-dawa-return-workflow-v1`;
@@ -1605,25 +1627,13 @@ async function cloudReturnsClient() {
     resumeGroup:(id,cancel)=>grouped().run(id,cancel),
     async session() {
       const user=auth.currentUser;
-      const snap=await f.getDocFromServer(f.doc(db,`returnPilotDevices`,user.uid));
+      if(!user?.emailVerified||!user.email)fail(`يلزم حساب Google موثق.`);
+      const snap=await f.getDocFromServer(f.doc(db,`returnGoogleAccounts`,user.email.toLowerCase()));
       const data=snap.data();
-      if (!data?.active) fail(`هذا الجهاز لسه ما تفعل للمزامنة.`);
+      if(!data?.active||![`rep`,`head`,`supervisor`,`manager`,`finance`].includes(data.role))fail(`حساب Google غير مضاف او موقوف. راجع مدير النظام.`);
       const representative=clean(data.representativeName), supervisor=clean(data.supervisorName);
-      return {data:{uid:user.uid,role:data.role,representative,supervisor,name:data.displayName,selectionAllowed:data.selectionAllowed===true}};
-    },
-    async availableRepresentatives() {
-      const snap=await f.getDocFromServer(f.doc(db,`returnSparkConfig`,`representatives`));
-      const names=snap.data()?.names;
-      if (!Array.isArray(names) || !names.length) fail(`قائمة المندوبين غير مهيأة.`);
-      return names;
-    },
-    async bindRepresentative(name) {
-      const ref=f.doc(db,`returnPilotDevices`,auth.currentUser.uid);
-      await f.runTransaction(db,async tx=>{
-        const profile=(await tx.get(ref)).data();
-        if (!profile?.active || !profile.selectionAllowed || profile.representativeName!==``) fail(`هذا الجهاز مرتبط بمندوب مسبقا.`);
-        tx.update(ref,{representativeName:name,displayName:name,selectionAllowed:false});
-      });
+      if(data.role===`rep`&&!representative||data.role===`supervisor`&&!supervisor)fail(`الحساب غير مربوط بالاسم المعتمد.`);
+      return {data:{uid:user.uid,role:data.role,representative,supervisor,name:data.displayName,email:user.email.toLowerCase()}};
     },
     async submit(data) {
       if(data.lines.length>10)return grouped().submit(data);
@@ -1710,40 +1720,7 @@ function cloudConnectDialog(message = ``) {
   dialog(`مزامنة الطلبات بين الاجهزة`,body);
 }
 
-async function connectWorkflowCloud() {
-  if (cloudWorkflow.pending || cloudWorkflow.member) return;
-  const picked=cloudWorkflow.pendingSelection ? $(`#cloud-rep-choice`)?.value : null;
-  if (cloudWorkflow.pendingSelection && !picked) { cloudConnectDialog(`اختر اسم المندوب اولا.`); return; }
-  cloudWorkflow.pending = true;
-  cloudConnectDialog(`جاري التحقق من الجهاز...`);
-  let message = ``;
-  try {
-    const client = await cloudReturnsClient();
-    await client.auth.authStateReady();
-    if (client.auth.currentUser && !client.auth.currentUser.isAnonymous) await client.authSdk.signOut(client.auth);
-    const user = client.auth.currentUser ?? (await client.authSdk.signInAnonymously(client.auth)).user;
-    cloudWorkflow.uid = user.uid;
-    let response = await client.session();
-    if (response.data.role===`rep` && !response.data.representative && response.data.selectionAllowed) {
-      const names=await client.availableRepresentatives();
-      if (!picked) {
-        cloudWorkflow.pendingSelection=names;
-        message=`اختر المندوب المسؤول. سيبقى الجهاز مرتبطا به حتى يقوم المدير بتغييره.`;
-        return;
-      }
-      if (!names.includes(picked)) throw new Error(`اسم المندوب غير معتمد.`);
-      await client.bindRepresentative(picked);
-      response=await client.session();
-    }
-    cloudWorkflow.pendingSelection=null;
-    enterWorkflowCloud(client,response.data);
-  } catch (issue) {
-    message = cloudErrorMessage(issue);
-  } finally {
-    cloudWorkflow.pending = false;
-    if (!cloudWorkflow.member) cloudConnectDialog(message);
-  }
-}
+async function connectWorkflowCloud() { return googleWorkspace(true); }
 
 function enterWorkflowCloud(client, member) {
   if (!member || !Object.hasOwn(roles,member.role)) throw new Error(`صلاحية هذا الجهاز غير صالحة.`);
@@ -1772,7 +1749,7 @@ function disconnectWorkflowCloud() {
   });
   approvalAccount.supervisor = null;
   resetWorkflowDraft();
-  try { syncWorkflowOrders(); } catch { syncWorkflowOrders([]); }
+  syncWorkflowOrders([]);
 }
 
 function cloudOrderConstraint(member, firestore) {
@@ -2094,7 +2071,7 @@ function render() {
   app.innerHTML = `<div class="app-shell"><aside class="sidebar" id="side-nav">
     ${brand()}<div><div class="side-label">مساحة العمل</div><nav class="side-nav" aria-label="مساحة العمل">${links}</nav></div>
     <div class="side-bottom">${profile ? `` : `<button class="side-action" data-action="roles">${icon(`PanelsTopLeft`)} تبديل الحساب</button>`}
-    <div class="profile"><span class="avatar">${icon(`UserRound`)}</span><div><strong>${escapeHtml(currentAccount())}</strong><small>${profile ? role.label : state.verified.has(state.role) ? `تم تاكيد الهوية في المعاينة` : role.label}</small></div>${iconButton(profile ? `تسجيل الخروج` : `شاشة الدخول`, `login`, `LogOut`)}</div></div>
+    <div class="profile"><span class="avatar">${icon(`UserRound`)}</span><div><strong>${escapeHtml(currentAccount())}</strong><small>${(profile||cloud) ? role.label : state.verified.has(state.role) ? `تم تاكيد الهوية في المعاينة` : role.label}</small></div>${iconButton((profile||cloud) ? `تسجيل الخروج` : `شاشة الدخول`, `login`, `LogOut`)}</div></div>
   </aside><div><header class="topbar"><div class="top-title"><button type="button" class="icon-btn mobile-menu" data-action="menu" aria-controls="side-nav" aria-expanded="false" aria-label="القائمة">${icon(`Menu`)}</button>${icon(`PanelsTopLeft`)}<h2>${title}</h2></div>
     <div class="top-tools">${profile ? badge(`حساب موثق`) : cloud ? badge(`مزامنة Firebase`,`status-6`) : `${reception()}${trialActive() ? badge(`تجربة محدودة`, `trial-badge`) : badge(`تشغيل مبدئي`, `trial-badge`)}<span class="divider"></span>${iconButton(`تبديل الحساب`, `roles`, `Users`)}`}</div></header>
     <main class="page" id="main-content">
@@ -2556,7 +2533,8 @@ const actions = {
   },
   navigate: ({page}) => { state.page = page; render(); window.scrollTo(0,0); },
   menu: (_,control) => { control.setAttribute(`aria-expanded`,String($(`#side-nav`).classList.toggle(`open`))); },
-  'cloud-dialog': () => cloudConnectDialog(),
+  'google-login': () => googleWorkspace(true),
+  'cloud-dialog': () => googleWorkspace(true),
   'connect-cloud': connectWorkflowCloud,
   'copy-cloud-id': async () => {
     try { await window.navigator.clipboard.writeText(cloudWorkflow.uid); notify(`تم نسخ معرف الجهاز.`); }
@@ -2567,7 +2545,7 @@ const actions = {
   'login-toggle': () => toggleLoginMenu(!loginMenu.open),
   'login-account': ({index}) => chooseLoginAccount(Number(index)),
   roles: () => showLogin(),
-  role: ({role}) => setRole(role),
+  role: ({role}) => { if(!useFirebaseAccounts) setRole(role); },
   'login-dialog': () => { modal.close(); showLogin(`preview`); },
   verify: () => { state.verified.add(state.role); render(); notify(`تم تاكيد هوية الدور في المعاينة.`); },
   tab: ({tab}) => { state.tab = Number(tab); state.filter = ``; render(); },
@@ -2780,11 +2758,11 @@ for (const element of [drawer,modal]) element.addEventListener(`click`,event => 
 });
 
 if (typeof window.location !== `undefined`) {
-  try { syncWorkflowOrders(); } catch { /* A browser can block local storage. */ }
+  syncWorkflowOrders([]);
 }
 render();
 if (typeof window.location !== `undefined`) {
-  if (useFirebaseAccounts) restoreFirebaseSession();
+  if (useFirebaseAccounts) googleWorkspace(false);
   else loadSalesScope();
 }
 
