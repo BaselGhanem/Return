@@ -280,7 +280,25 @@ function applyRepSupervisor(index, rep, supervisor) {
   index.get(rep)?.supervisors.add(supervisor);
 }
 
+const pilotRep = `TEST-REP`;
+function addPilotSales(index) {
+  addRepSale(index,pilotRep,`TEST-PHARMACY-001`,`صيدلية الاختبار`,`صنف تجريبي`,`TEST-B01`,10,0);
+  addRepSale(index,pilotRep,`TEST-PHARMACY-001`,`صيدلية الاختبار`,`صنف تجريبي`,`TEST-B02`,15,0);
+  applyRepSupervisor(index,pilotRep,`TEST-SUPERVISOR`);
+}
+function enablePilotSales(index) {
+  index.delete(pilotRep);
+  addPilotSales(index);
+}
+
 async function loadSalesScope() {
+  if (typeof cloudWorkflow !== `undefined` && cloudWorkflow.member?.representative === pilotRep) {
+    enablePilotSales(salesScope.index);
+    salesScope.status = `ready`;
+    salesScope.error = ``;
+    refreshScopeIfVisible();
+    return;
+  }
   if ([`loading`, `ready`].includes(salesScope.status)) return;
   salesScope.status = `loading`;
   refreshScopeIfVisible();
@@ -305,9 +323,11 @@ async function loadSalesScope() {
     } catch (error) {
       mappingIssue = error.message;
     }
+    if (typeof cloudWorkflow !== `undefined` && cloudWorkflow.member?.representative === pilotRep) enablePilotSales(index);
     Object.assign(salesScope, { index, status: `ready`, error: mappingIssue, discoveryIssue: sources.issue });
   } catch (error) {
-    Object.assign(salesScope, { status: `error`, error: error.message || `تعذر تحميل نطاق المندوبين.` });
+    if (typeof cloudWorkflow !== `undefined` && cloudWorkflow.member?.representative === pilotRep) { enablePilotSales(salesScope.index); salesScope.status = `ready`; salesScope.error = ``; }
+    else Object.assign(salesScope, { status: `error`, error: error.message || `تعذر تحميل نطاق المندوبين.` });
   }
   refreshScopeIfVisible();
 }
@@ -1438,6 +1458,10 @@ function enterWorkflowCloud(client, member) {
 }
 
 function disconnectWorkflowCloud() {
+  if (cloudWorkflow.member?.representative === pilotRep) {
+    salesScope.index.delete(pilotRep);
+    if (!salesScope.index.size) salesScope.status = `idle`;
+  }
   cloudWorkflow.unsubscribeOrders?.();
   cloudWorkflow.unsubscribeBalance?.();
   Object.assign(cloudWorkflow, {
