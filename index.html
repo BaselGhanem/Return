@@ -1018,7 +1018,6 @@ function workflowDraftError(orders = state.requests) {
   if (!returnRep() || !repLocations().has(workflowDraft.pharmacy)) return `اختر الصيدلية من نتائج البحث.`;
   if (!cloudWorkflow.member && !state.intake) return `استقبال طلبات المرتجعات مغلق.`;
   if (cloudWorkflow.member && !cloudWorkflow.balanceReady) return `جاري التحقق من الرصيد المشترك.`;
-  if (cloudWorkflow.member && workflowDraft.lines.length > 10) return `الحد الاعلى 10 باتشات في الطلب الواحد.`;
   if (!workflowDraft.lines.length) return `اضف صنفا واحدا على الاقل.`;
   if (workflowDraft.note.length > 500) return `الملاحظة تتجاوز 500 حرف.`;
   const duplicateKeys = new Set(workflowDraft.lines.map(line => returnRecordKey(line.product,line.batch)));
@@ -1344,6 +1343,9 @@ function renderWorkflowEdit(order,line,index) {
     ${!splitValid(order.lines[index])?`<small>الكمية السابقة غير موزعة: ${order.lines[index].quantity}</small>`:``}</div>`;
 }
 function workflowDecisionDock(order) {
+  if(order.grouped&&order.phase!==`idle`){
+    return order.opRole===cloudWorkflow.member?.role?`<div class="actions">${button(`استكمال الحفظ`,`resume-group`,`primary`,`Play`)}${button(`الغاء العملية`,`cancel-group`,`danger`,`X`)}</div>`:`<small>عملية حفظ قيد الاكتمال.</small>`;
+  }
   const allowed=workflowTargets(order);
   if(allowed.includes(0)) return `<div class="actions">${button(`اعادة الارسال`,`decision`,`primary`,`Send`,`id="workflow-resubmit" data-target="0" ${workflowEditError(order,openRequest.lines,state.requests)?`disabled`:``}`)}<small id="workflow-edit-error" role="status">${escapeHtml(workflowEditError(order,openRequest.lines,state.requests))}</small></div>`;
   const edit=canEditWorkflowQuantities(order)||canAllocateLegacy(order);
@@ -1362,7 +1364,7 @@ function openWorkflowOrder(order) {
   openRequest={order,status:order.status,lines:order.lines.map(line=>({...line}))};
   if(edit && !canAllocateLegacy(order)) selectCloudBalance(order.pharmacy,order.rep);
   drawer.innerHTML = `<header class="dialog-header"><div><h2 id="drawer-title">طلب المرتجع <bdi>${requestLabel(order.id)}</bdi></h2><small>${escapeHtml(workflowTicket(order))}</small></div>${iconButton(`اغلاق التفاصيل`,`close-drawer`,`X`)}</header>
-    <div class="dialog-body"><div class="actions spread">${statusBadge(order.status)}<small>عند مين: ${escapeHtml(currentApproval(order))}</small></div><div class="actions spread"><small>تاريخ الاستلام: ${displayDay(receiptDay(order))}</small>${button(`تنزيل السند PDF`,`download-return-pdf`,`secondary`,`Download`)}</div>${progressTracker(order)}
+    <div class="dialog-body"><div class="actions spread">${statusBadge(order.status)}<small>عند مين: ${escapeHtml(currentApproval(order))}</small></div><div class="actions spread"><small>تاريخ الاستلام: ${displayDay(receiptDay(order))}</small>${order.status!==8?button(`تنزيل السند PDF`,`download-return-pdf`,`secondary`,`Download`):``}</div>${progressTracker(order)}
     <div class="two-fields"><div><small>المندوب</small><div>${escapeHtml(order.rep)}</div></div><div><small>المشرف</small><div>${escapeHtml(order.supervisor || `غير محدد`)}</div></div></div>
     ${order.reason ? `<p class="reason">${escapeHtml(order.reason)}</p>` : ``}
     ${order.note ? `<div class="sub-card"><strong>ملاحظة المندوب</strong><p>${escapeHtml(order.note)}</p></div>` : ``}
@@ -1470,6 +1472,97 @@ if (typeof window.addEventListener === `function`) window.addEventListener(`stor
   } catch { /* Do not interrupt an in-progress form if browser storage is unavailable. */ }
 });
 
+// A large return is one logical document; bounded stock updates are checkpointed.
+function makeGroupedReturns({f,db,auth,actor,fail,timestamp,keyFor,exactLine,reserve,event,stockRef}) {
+  const ref=id=>f.doc(db,`returnSparkGroups`,id);
+  const split=lines=>Array.from({length:Math.ceil(lines.length/5)},(_,i)=>{const part=lines.slice(i*5,i*5+5);return {lines:part,keys:part.map(keyFor)};});
+  const flat=parts=>parts.flatMap(p=>p.lines);
+  const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+  const sameLines=(a,b)=>a.length===b.length&&a.every((v,i)=>['product','batch','quantity','paid','bonus','expiry','damaged'].every(k=>v[k]===b[i][k]));
+  const lock=(stock,id)=>{if(stock.groupLock&&stock.groupLock!==id)fail(`يوجد مرتجع قيد الحفظ لهذه الصيدلية. حاول بعد اكتماله.`);};
+  const clock=()=>Date.now();
+  const stamp=g=>({revision:g.revision+1,committedAt:timestamp()});
+  const op=(mode,target,reason,pending,keys)=>({phase:`working`,mode,target,opReason:reason,opRole:actor().role,opName:actor().name,opAt:clock(),pending,remaining:keys,cursor:0});
+  async function submit(data) {
+    const id=auth.currentUser.uid+`_`+data.nonce, lines=data.lines.map(exactLine), keys=lines.map(keyFor), pending=split(lines);
+    if(!lines.length||new Set(keys).size!==keys.length)fail(`لا تكرر نفس الصنف والباتش.`);
+    await f.runTransaction(db,async tx=>{
+      const existing=await tx.get(ref(id));
+      if(existing.exists()){
+        const g=existing.data();
+        if(!same(g.keys,keys)||g.pharmacy!==data.pharmacy||g.note!==data.note||!sameLines(flat(g.phase===`idle`?g.parts:g.pending),lines))fail(`هذا الطلب مسجل مسبقا ببيانات مختلفة.`);
+        if(g.phase===`cancelled`)fail(`تم الغاء عملية الحفظ. ابدأ مرتجعا جديدا.`);
+        return;
+      }
+      const stock=(await tx.get(stockRef(data.pharmacy))).data();
+      if(!stock||stock.rep!==actor().representative)fail(`رصيد الصيدلية غير مهيأ.`);
+      lock(stock,id);
+      for(const l of lines)if(stock.items[keyFor(l)]?.expiry!==l.expiry||typeof l.damaged!==`boolean`)fail(`تاريخ الانتهاء غير متزامن للباتش ${l.batch}.`);
+      reserve(stock,[],lines,id,1);
+      const at=clock();
+      tx.set(ref(id),{id,grouped:true,workflow:true,pharmacy:data.pharmacy,pharmacyName:stock.pharmacyName,rep:stock.rep,supervisor:stock.supervisor,status:0,reason:``,type:data.type,note:data.note,keys,parts:[],...op(`submit`,0,``,pending,keys),createdAt:at,updatedAt:at,revision:1,senderUid:auth.currentUser.uid,history:[],receivedAt:timestamp(),date:new Intl.DateTimeFormat(`en-GB`,{timeZone:`Asia/Amman`}).format(new Date(at)).replaceAll(`/`,`-`),committedAt:timestamp()});
+      tx.update(stockRef(data.pharmacy),{groupLock:id});
+    });
+    return run(id);
+  }
+  async function run(id,cancel=false) {
+    for(;;){
+      const result=await f.runTransaction(db,async tx=>{
+        const g=(await tx.get(ref(id))).data();
+        if(!g)fail(`المرتجع غير موجود.`);
+        if(g.phase===`idle`||g.phase===`cancelled`)return {done:true,id,revision:g.revision,cancelled:g.phase===`cancelled`};
+        if(g.opRole!==actor().role)fail(`استكمال العملية لصاحب الصلاحية التي بدأتها.`);
+        const stock=(await tx.get(stockRef(g.pharmacy))).data();
+        if(stock.groupLock!==id)fail(`حجز المرتجع يحتاج مراجعة.`);
+        if(cancel&&g.phase===`working`){
+          tx.update(ref(id),{phase:`rollback`,...stamp(g)});return {};
+        }
+        const reverse=g.phase===`rollback`;
+        if((reverse&&g.cursor===0)||(!reverse&&g.cursor===g.pending.length)){
+          if(!reverse&&g.remaining.length)fail(`لم يكتمل حفظ كل الباتشات.`);
+          const at=clock(), cancelled=reverse&&g.mode===`submit`;
+          const patch={phase:cancelled?`cancelled`:`idle`,pending:[],remaining:[],cursor:0,...stamp(g)};
+          if(!reverse){
+            Object.assign(patch,{parts:g.pending,status:g.target,reason:g.opReason,updatedAt:at,history:[...g.history,event(g.target,at)]});
+          }
+          tx.update(ref(id),patch);tx.update(stockRef(g.pharmacy),{groupLock:``});return {done:true,id,revision:patch.revision,cancelled};
+        }
+        const i=reverse?g.cursor-1:g.cursor,p=g.pending[i],old=g.parts[i];
+        let previous,next;
+        if(!reverse){previous=g.mode===`submit`?[]:old.lines;next=g.mode===`reject`?p.lines.map(l=>({...l,quantity:0})):p.lines;}
+        else if(g.mode===`submit`){previous=p.lines;next=p.lines.map(l=>({...l,quantity:0}));}
+        else if(g.mode===`reject`){previous=[];next=old.lines;}
+        else {previous=p.lines;next=old.lines;}
+        const revision=g.revision+1;
+        tx.update(stockRef(g.pharmacy),reserve(stock,previous,next,id,revision));
+        tx.update(ref(id),{cursor:g.cursor+(reverse?-1:1),remaining:reverse?g.remaining:g.remaining.filter(k=>!p.keys.includes(k)),...stamp(g)});
+        return {};
+      });
+      if(result.done)return {data:result};
+    }
+  }
+  async function decide(data) {
+    const id=data.id;
+    const result=await f.runTransaction(db,async tx=>{
+      const g=(await tx.get(ref(id))).data();
+      if(!g||g.phase!==`idle`||g.revision!==data.revision)fail(`تغيرت حالة الطلب. افتحه مرة ثانية.`);
+      const target=data.editOnly?g.status:data.target, reason=data.editOnly?g.reason:data.reason;
+      const lines=flat(g.parts), next=(data.editOnly||target===0)?data.lines.map(exactLine):lines;
+      if(next.length!==lines.length||next.some((l,i)=>keyFor(l)!==keyFor(lines[i])||l.expiry!==lines[i].expiry||l.damaged!==lines[i].damaged))fail(`يسمح بتعديل الكميات فقط.`);
+      if(!data.editOnly&&target!==0&&target!==7){
+        const at=clock();tx.update(ref(id),{status:target,reason,updatedAt:at,history:[...g.history,event(target,at)],...stamp(g)});return {done:true,id};
+      }
+      const mode=target===7?`reject`:`edit`, stock=(await tx.get(stockRef(g.pharmacy))).data();
+      lock(stock,id);
+      reserve(stock,lines,mode===`reject`?lines.map(l=>({...l,quantity:0})):next,id,g.revision+1);
+      tx.update(ref(id),{...op(mode,target,reason,split(next),g.keys),...stamp(g)});
+      tx.update(stockRef(g.pharmacy),{groupLock:id});return {};
+    });
+    return result.done?{data:result}:run(id);
+  }
+  return {submit,decide,run};
+}
+
 const cloudWorkflow = {
   member: null, client: null, pending: false, uid: ``, unsubscribeOrders: null, unsubscribeBalance: null,
   balanceCode: ``, balanceReady: false, balance: new Map(), orderError: ``, pendingSelection: null,
@@ -1505,7 +1598,9 @@ async function cloudReturnsClient() {
     }
     return {used,lastOrder:id,lastRevision:revision};
   }
+  const grouped=()=>makeGroupedReturns({f,db,auth,actor,fail,timestamp,keyFor,exactLine,reserve,event,stockRef});
   return {...client,
+    resumeGroup:(id,cancel)=>grouped().run(id,cancel),
     async session() {
       const user=auth.currentUser;
       const snap=await f.getDocFromServer(f.doc(db,`returnPilotDevices`,user.uid));
@@ -1529,9 +1624,10 @@ async function cloudReturnsClient() {
       });
     },
     async submit(data) {
+      if(data.lines.length>10)return grouped().submit(data);
       const id=auth.currentUser.uid+`_`+data.nonce;
       const lines=data.lines.map(exactLine);
-      if (!lines.length || lines.length>10) fail(`الحد الاعلى 10 باتشات في الطلب الواحد.`);
+      if (!lines.length) fail(`اضف صنفا واحدا على الاقل.`);
       const keys=lines.map(keyFor);
       if (new Set(keys).size!==keys.length) fail(`لا تكرر نفس الصنف والباتش.`);
       return {data:await f.runTransaction(db,async tx=>{
@@ -1541,6 +1637,7 @@ async function cloudReturnsClient() {
           return {id,revision:order.data().revision};
         }
         const snap=await tx.get(stockRef(data.pharmacy)), stock=snap.data();
+        if(stock?.groupLock) fail(`يوجد مرتجع قيد الحفظ لهذه الصيدلية. حاول بعد اكتماله.`);
         if(!stock || stock.rep!==actor().representative) fail(`رصيد الصيدلية غير مهيأ في Firebase.`);
         for(const line of lines) {
           const trusted=stock.items[keyFor(line)];
@@ -1555,6 +1652,7 @@ async function cloudReturnsClient() {
       })};
     },
     async decide(data) {
+      if(data.grouped)return grouped().decide(data);
       return {data:await f.runTransaction(db,async tx=>{
         const snap=await tx.get(orderRef(data.id)), order=snap.data();
         if(!order || order.revision!==data.revision) fail(`تغيرت حالة الطلب. افتحه مرة ثانية.`);
@@ -1576,6 +1674,7 @@ async function cloudReturnsClient() {
         if(!allocating && (editing || target===0 || target===7)) {
           const stock=(await tx.get(stockRef(order.pharmacy))).data();
           if(!stock) fail(`رصيد الصيدلية غير مهيأ.`);
+          if(stock.groupLock) fail(`يوجد مرتجع قيد الحفظ لهذه الصيدلية. حاول بعد اكتماله.`);
           const proposed=target===7?lines.map(line=>({...line,quantity:0})):lines;
           tx.update(stockRef(order.pharmacy),reserve(stock,order.lines,proposed,order.id,revision));
         }
@@ -1686,17 +1785,24 @@ function watchCloudOrders() {
   const { db, firestore } = cloudWorkflow.client;
   const constraint = cloudOrderConstraint(member,firestore);
   if (!constraint) return;
-  const orders = firestore.query(firestore.collection(db,`returnSparkOrders`),...constraint);
-  cloudWorkflow.unsubscribeOrders = firestore.onSnapshot(orders,snapshot=>{
-    if (cloudWorkflow.member !== member) return;
-    cloudWorkflow.orderError = ``;
-    syncWorkflowOrders(snapshot.docs.map(doc=>doc.data()).sort((a,b)=>b.createdAt-a.createdAt));
-    if (state.role !== `rep` || state.page === `my-returns`) render();
-  },issue=>{
-    if (cloudWorkflow.member !== member) return;
-    cloudWorkflow.orderError = `تعذر تحميل الطلبات المشتركة.`;
-    notify(cloudErrorMessage(issue));
+  const lists={legacy:[],grouped:[]};
+  const publish=()=>{
+    if(cloudWorkflow.member!==member)return;
+    syncWorkflowOrders([...lists.legacy,...lists.grouped].sort((a,b)=>b.createdAt-a.createdAt));
+    if(state.role!==`rep`||state.page===`my-returns`) render();
+  };
+  const error=issue=>{if(cloudWorkflow.member!==member)return;cloudWorkflow.orderError=`تعذر تحميل الطلبات المشتركة.`;notify(cloudErrorMessage(issue));};
+  const listen=(name,kind,transform)=>firestore.onSnapshot(firestore.query(firestore.collection(db,name),...constraint),snapshot=>{
+    if(cloudWorkflow.member!==member)return;
+    lists[kind]=snapshot.docs.map(d=>transform(d.data())).filter(Boolean);
+    cloudWorkflow.orderError=``;publish();
+  },error);
+  const legacy=listen(`returnSparkOrders`,`legacy`,o=>o);
+  const grouped=listen(`returnSparkGroups`,`grouped`,o=>{
+    if(o.phase===`cancelled`||(o.mode===`submit`&&o.phase!==`idle`&&member.role!==`rep`))return null;
+    return {...o,lines:(o.parts.length?o.parts:o.pending).flatMap(p=>p.lines),status:o.phase===`idle`?o.status:8};
   });
+  cloudWorkflow.unsubscribeOrders=()=>{legacy();grouped();};
 }
 
 function selectCloudBalance(code, expectedRep=cloudWorkflow.member?.representative) {
@@ -1773,7 +1879,7 @@ async function decideCloudReturn(snapshot,target,reason,editOnly=false,allocatio
   pendingCloudDecision = true;
   try {
     await cloudWorkflow.client.decide({
-      id:snapshot.order.id, revision:snapshot.order.revision, target, reason,
+      id:snapshot.order.id, grouped:!!snapshot.order.grouped, revision:snapshot.order.revision, target, reason,
       ...(editOnly || target === 0 ? {lines:snapshot.lines} : {}), editOnly,allocationOnly,
     });
     modal.close();
@@ -1784,6 +1890,14 @@ async function decideCloudReturn(snapshot,target,reason,editOnly=false,allocatio
   } finally {
     pendingCloudDecision = false;
   }
+}
+
+async function resumeGroupedReturn(cancel=false) {
+  const order=openRequest?.order;if(!order?.grouped||order.phase===`idle`||pendingCloudDecision)return;
+  pendingCloudDecision=true;
+  try{const result=await cloudWorkflow.client.resumeGroup(order.id,cancel);if(result.data.cancelled&&order.id===cloudWorkflow.uid+`_`+workflowDraft.remoteId)workflowDraft.remoteId=null;drawer.close();notify(cancel||result.data.cancelled?`تم الغاء العملية وتحرير الحجز المؤقت.`:`اكتملت عملية الحفظ.`);}
+  catch(e){notify(cloudErrorMessage(e));}
+  finally{pendingCloudDecision=false;}
 }
 
 function returnPdfBlob(pages) {
@@ -1891,7 +2005,7 @@ const roles = {
 
 const statuses = [
   `بانتظار رئيس قسم الطلبيات`, `بانتظار المشرف`, `بانتظار مدير السوق`, `بانتظار اعتماد مدير السوق`,
-  `معاد لرئيس قسم الطلبيات`, `معاد للمندوب`, `معتمد`, `مرفوض نهائيا`,
+  `معاد لرئيس قسم الطلبيات`, `معاد للمندوب`, `معتمد`, `مرفوض نهائيا`, `جاري الحفظ`,
 ];
 const steps = [`المندوب`, `رئيس الطلبيات`, `المشرف`, `مدير السوق`];
 const pharmacies = [
@@ -2473,6 +2587,8 @@ const actions = {
   'submit-draft': submitDraft,
   'open-request': ({id}) => openDrawer(id),
   'close-drawer': () => drawer.close(),
+  'resume-group': () => resumeGroupedReturn(false),
+  'cancel-group': () => resumeGroupedReturn(true),
   'save-workflow-quantities': () => saveWorkflowQuantities(),
   'download-return-pdf': () => downloadReturnPdf(openRequest?.order),
   'close-modal': () => modal.close(),
