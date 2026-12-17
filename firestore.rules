@@ -40,5 +40,105 @@ service cloud.firestore {
     }
 
     // Request, reservation and catalog writes go through the trusted backend.
+    // Spark v1: all writes require a provisioned device and an atomic order/stock transaction.
+    function sparkStock(code) {
+      return /databases/$(database)/documents/returnSparkStock/$(code);
+    }
+    function sparkOrder(id) {
+      return /databases/$(database)/documents/returnSparkOrders/$(id);
+    }
+    function actorEvent(o) {
+      return {'status':o.status,'at':o.updatedAt,'name':member().displayName,'role':member().role};
+    }
+    function lineOK(o, previous, oldStock, newStock, i) {
+      let k = o.keys[i];
+      let line = o.lines[i];
+      let item = oldStock.items[k];
+      let oldQty = previous.size() == 0 ? 0 : previous[i].quantity;
+      let oldUsed = oldStock.used.get(k, 0);
+      let qty = o.status == 7 ? 0 : line.quantity;
+      let nextUsed = newStock.used.get(k, -1);
+      return line.keys().hasOnly(['product','batch','quantity'])
+        && line.product == item.product && line.batch == item.batch
+        && line.quantity is int && line.quantity > 0
+        && oldUsed is int && oldUsed >= oldQty
+        && nextUsed is int && nextUsed == oldUsed - oldQty + qty && nextUsed >= 0
+        && (nextUsed <= item.capacity || nextUsed <= oldUsed);
+    }
+    function optionalLine(o, previous, oldStock, newStock, i) {
+      return o.lines.size() <= i || lineOK(o,previous,oldStock,newStock,i);
+    }
+    function validatesStock(o, previous) {
+      let oldStock = get(sparkStock(o.pharmacy)).data;
+      let newStock = getAfter(sparkStock(o.pharmacy)).data;
+      return oldStock.rep == o.rep && oldStock.pharmacyName == o.pharmacyName
+        && oldStock.supervisor == o.supervisor
+        && newStock.lastOrder == o.id && newStock.lastRevision == o.revision
+        && (oldStock.lastOrder != o.id || oldStock.lastRevision != o.revision)
+        && newStock.used.diff(oldStock.used).affectedKeys().hasOnly(o.keys)
+        && optionalLine(o,previous,oldStock,newStock,0)
+        && optionalLine(o,previous,oldStock,newStock,1)
+        && optionalLine(o,previous,oldStock,newStock,2)
+        && optionalLine(o,previous,oldStock,newStock,3)
+        && optionalLine(o,previous,oldStock,newStock,4)
+        && optionalLine(o,previous,oldStock,newStock,5)
+        && optionalLine(o,previous,oldStock,newStock,6)
+        && optionalLine(o,previous,oldStock,newStock,7)
+        && optionalLine(o,previous,oldStock,newStock,8)
+        && optionalLine(o,previous,oldStock,newStock,9);
+    }
+    function shape(o) {
+      return o.keys is list && o.lines is list && o.lines.size() >= 1 && o.lines.size() <= 10
+        && o.keys.size() == o.lines.size() && o.keys.toSet().size() == o.keys.size()
+        && o.reason is string && o.reason.size() <= 500
+        && o.note is string && o.note.size() <= 500
+        && o.updatedAt is int && o.committedAt == request.time
+        && o.type in ['بضاعة جيدة','منتهية الصلاحية'];
+    }
+    function sparkTransition(before, after) {
+      let role = member().role;
+      return (role == 'rep' && before.rep == member().representativeName && before.status == 5 && after.status == 0)
+        || (role == 'head' && before.status in [0,4] && after.status in [1,5,7])
+        || (role == 'supervisor' && before.supervisor == member().supervisorName && before.status == 1 && after.status in [2,4])
+        || (role == 'manager' && before.status == 2 && after.status in [3,4])
+        || (role == 'finance' && before.status == 3 && after.status == 6);
+    }
+    match /returnSparkOrders/{id} {
+      allow get: if activeMember() && (id.matches(request.auth.uid + '_[a-zA-Z0-9-]+') || mayReadRequest(resource.data));
+      allow list: if mayReadRequest(resource.data);
+      allow create: if activeMember() && member().role == 'rep'
+        && id.matches(request.auth.uid + '_[a-zA-Z0-9-]+')
+        && request.resource.data.keys().hasOnly(['id','workflow','pharmacy','pharmacyName','rep','supervisor','status','reason','type','note','lines','keys','createdAt','updatedAt','revision','senderUid','history','date','committedAt'])
+        && request.resource.data.id == id && request.resource.data.workflow == true
+        && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.rep == member().representativeName
+        && request.resource.data.status == 0 && request.resource.data.revision == 1
+        && request.resource.data.reason == '' && request.resource.data.createdAt == request.resource.data.updatedAt
+        && request.resource.data.date is string
+        && shape(request.resource.data)
+        && request.resource.data.history == [actorEvent(request.resource.data)]
+        && validatesStock(request.resource.data, []);
+      allow update: if activeMember() && sparkTransition(resource.data,request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reason','lines','revision','updatedAt','history','committedAt'])
+        && shape(request.resource.data)
+        && request.resource.data.revision == resource.data.revision + 1
+        && (!(request.resource.data.status in [4,5,7]) || request.resource.data.reason.size() > 0)
+        && request.resource.data.history == resource.data.history.concat([actorEvent(request.resource.data)])
+        && (request.resource.data.status == 0
+          ? validatesStock(request.resource.data,resource.data.lines)
+          : request.resource.data.lines == resource.data.lines
+            && (request.resource.data.status != 7 || validatesStock(request.resource.data,resource.data.lines)));
+    }
+    match /returnSparkStock/{code} {
+      allow get: if activeMember() && ((member().role == 'rep' && resource.data.rep == member().representativeName) || member().role == 'head');
+      allow update: if activeMember()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used','lastOrder','lastRevision'])
+        && request.resource.data.used is map
+        && (request.resource.data.lastOrder != resource.data.lastOrder || request.resource.data.lastRevision != resource.data.lastRevision)
+        && getAfter(sparkOrder(request.resource.data.lastOrder)).data.pharmacy == code
+        && getAfter(sparkOrder(request.resource.data.lastOrder)).data.revision == request.resource.data.lastRevision
+        && getAfter(sparkOrder(request.resource.data.lastOrder)).data.committedAt == request.time
+        && getAfter(sparkOrder(request.resource.data.lastOrder)).data.status in [0,7];
+    }
   }
 }
