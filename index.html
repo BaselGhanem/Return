@@ -1527,7 +1527,7 @@ if (typeof window.addEventListener === `function`) window.addEventListener(`stor
 // A large return is one logical document; bounded stock updates are checkpointed.
 function makeGroupedReturns({f,db,auth,actor,fail,timestamp,keyFor,exactLine,reserve,event,stockRef}) {
   const ref=id=>f.doc(db,`returnSparkGroups`,id);
-  const split=lines=>Array.from({length:Math.ceil(lines.length/5)},(_,i)=>{const part=lines.slice(i*5,i*5+5);return {lines:part,keys:part.map(keyFor)};});
+  const split=(lines,size=5)=>Array.from({length:Math.ceil(lines.length/size)},(_,i)=>{const part=lines.slice(i*size,i*size+size);return {lines:part,keys:part.map(keyFor)};});
   const flat=parts=>parts.flatMap(p=>p.lines);
   const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
   const sameLines=(a,b)=>a.length===b.length&&a.every((v,i)=>['product','batch','quantity','paid','bonus','expiry','damaged'].every(k=>v[k]===b[i][k]));
@@ -1536,7 +1536,7 @@ function makeGroupedReturns({f,db,auth,actor,fail,timestamp,keyFor,exactLine,res
   const stamp=g=>({revision:g.revision+1,committedAt:timestamp()});
   const op=(mode,target,reason,pending,keys)=>({phase:`working`,mode,target,opReason:reason,opRole:actor().role,opName:actor().name,opAt:clock(),pending,remaining:keys,cursor:0});
   async function submit(data) {
-    const id=auth.currentUser.uid+`_`+data.nonce, lines=data.lines.map(exactLine), keys=lines.map(keyFor), pending=split(lines);
+    const id=auth.currentUser.uid+`_`+data.nonce, lines=data.lines.map(exactLine), keys=lines.map(keyFor), pending=split(lines,actor().role===`supervisor`?2:5);
     if(!lines.length||new Set(keys).size!==keys.length)fail(`لا تكرر نفس الصنف والباتش.`);
     await f.runTransaction(db,async tx=>{
       const existing=await tx.get(ref(id));
@@ -1609,7 +1609,9 @@ function makeGroupedReturns({f,db,auth,actor,fail,timestamp,keyFor,exactLine,res
       const mode=restoring?`restore`:target===7?`reject`:`edit`, stock=(await tx.get(stockRef(g.pharmacy))).data();
       lock(stock,id);
       reserve(stock,restoring?[]:lines,mode===`reject`?lines.map(l=>({...l,quantity:0})):next,id,g.revision+1);
-      tx.update(ref(id),{...op(mode,target,reason,split(next),g.keys),...stamp(g)});
+      let offset=0;
+      const pending=g.parts.map(p=>{const lines=next.slice(offset,offset+p.keys.length);offset+=p.keys.length;return {lines,keys:lines.map(keyFor)};});
+      tx.update(ref(id),{...op(mode,target,reason,pending,g.keys),...stamp(g)});
       tx.update(stockRef(g.pharmacy),{groupLock:id});return {};
     });
     return result.done?{data:result}:run(id);
@@ -1666,7 +1668,7 @@ async function cloudReturnsClient() {
       return {data:{uid:user.uid,role:data.role,representative,supervisor,name:data.displayName,email:user.email.toLowerCase()}};
     },
     async submit(data) {
-      if(data.lines.length>10)return grouped().submit(data);
+      if(data.lines.length>(actor().role===`supervisor`?2:10))return grouped().submit(data);
       const id=auth.currentUser.uid+`_`+data.nonce;
       const lines=data.lines.map(exactLine);
       if (!lines.length) fail(`اضف صنفا واحدا على الاقل.`);
