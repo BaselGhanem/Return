@@ -279,7 +279,7 @@ service cloud.firestore {
         && a.keys().hasOnly(['id','grouped','workflow','pharmacy','pharmacyName','rep','supervisor','status','reason','type','note','keys','parts','phase','mode','target','opReason','opRole','opName','opAt','pending','remaining','cursor','createdAt','updatedAt','revision','senderUid','history','receivedAt','date','committedAt'])
         && a.id == id && a.grouped == true && a.workflow == true
         && a.senderUid == request.auth.uid && entersForRepresentative(a)
-        && a.keys is list && a.keys.size() > (member().role == 'supervisor' ? 2 : 10) && a.keys.toSet().size() == a.keys.size()
+        && a.keys is list && a.keys.size() > (member().role == 'supervisor' ? 1 : 10) && a.keys.toSet().size() == a.keys.size()
         && a.parts == [] && a.history == [] && a.status == 0 && a.reason == ''
         && a.type == 'حسب حالة الباتش' && a.note is string && a.note.size() <= 500
         && a.createdAt is int && a.updatedAt == a.createdAt && a.date is string

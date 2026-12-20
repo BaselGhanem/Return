@@ -1668,7 +1668,7 @@ async function cloudReturnsClient() {
       return {data:{uid:user.uid,role:data.role,representative,supervisor,name:data.displayName,email:user.email.toLowerCase()}};
     },
     async submit(data) {
-      if(data.lines.length>(actor().role===`supervisor`?2:10))return grouped().submit(data);
+      if(data.lines.length>(actor().role===`supervisor`?1:10))return grouped().submit(data);
       const id=auth.currentUser.uid+`_`+data.nonce;
       const lines=data.lines.map(exactLine);
       if (!lines.length) fail(`اضف صنفا واحدا على الاقل.`);
