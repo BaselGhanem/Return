@@ -26,6 +26,15 @@ service cloud.firestore {
         member().role in ['head','manager','finance']
       );
     }
+    function canEnterReturn() {
+      return activeMember() && member().role in ['rep','supervisor'];
+    }
+    function entersForRepresentative(record) {
+      return member().role == 'supervisor' || record.rep == member().representativeName;
+    }
+    function ownsDelegatedSubmission(record) {
+      return member().role == 'supervisor' && record.senderUid == request.auth.uid;
+    }
     function validGoogleAccount(a,email) {
       return a.keys().hasOnly(['email','displayName','role','representativeName','supervisorName','active','createdAt','updatedAt','createdBy','updatedBy'])
         && a.keys().hasAll(['email','displayName','role','representativeName','supervisorName','active','createdAt','updatedAt','createdBy','updatedBy'])
@@ -189,14 +198,14 @@ service cloud.firestore {
         && ((!exists(orderPath) && next.status == 0) || (exists(orderPath) && stockMutationRequired(get(orderPath).data,next)));
     }
     match /returnSparkOrders/{id} {
-      allow get: if activeMember() && ((member().role == 'rep' && id.matches(request.auth.uid + '_[a-zA-Z0-9-]+') && !exists(sparkOrder(id))) || mayReadRequest(resource.data));
+      allow get: if activeMember() && ((canEnterReturn() && id.matches(request.auth.uid + '_[a-zA-Z0-9-]+') && (!exists(sparkOrder(id)) || ownsDelegatedSubmission(resource.data))) || mayReadRequest(resource.data));
       allow list: if mayReadRequest(resource.data);
-      allow create: if activeMember() && member().role == 'rep'
+      allow create: if canEnterReturn()
         && id.matches(request.auth.uid + '_[a-zA-Z0-9-]+')
         && request.resource.data.keys().hasOnly(['id','workflow','pharmacy','pharmacyName','rep','supervisor','status','reason','type','note','lines','keys','createdAt','updatedAt','revision','senderUid','history','date','receivedAt','committedAt'])
         && request.resource.data.id == id && request.resource.data.workflow == true
         && request.resource.data.senderUid == request.auth.uid
-        && request.resource.data.rep == member().representativeName
+        && entersForRepresentative(request.resource.data)
         && request.resource.data.status == 0 && request.resource.data.revision == 1
         && request.resource.data.reason == '' && request.resource.data.createdAt == request.resource.data.updatedAt
         && request.resource.data.date is string && request.resource.data.receivedAt == request.time
@@ -234,7 +243,12 @@ service cloud.firestore {
       return getAfter(sparkStock(g.pharmacy)).data;
     }
     function groupActor(g) {
-      return mayReadRequest(g) && (member().role == g.opRole || member().role == 'head');
+      return activeMember() && (
+        (g.mode == 'submit' && g.opRole == 'supervisor'
+          && (ownsDelegatedSubmission(g) || member().role == 'head'))
+        || ((g.mode != 'submit' || g.opRole != 'supervisor')
+          && mayReadRequest(g) && (member().role == g.opRole || member().role == 'head'))
+      );
     }
     function groupStamp(b,a) {
       return a.revision == b.revision + 1 && a.committedAt == request.time;
@@ -260,12 +274,12 @@ service cloud.firestore {
       return stock.groupLock == a.id && next.groupLock == '' && next.used == stock.used;
     }
     function groupCreate(a,id) {
-      return activeMember() && member().role == 'rep'
+      return canEnterReturn()
         && id.matches(request.auth.uid + '_[a-zA-Z0-9-]+')
         && a.keys().hasOnly(['id','grouped','workflow','pharmacy','pharmacyName','rep','supervisor','status','reason','type','note','keys','parts','phase','mode','target','opReason','opRole','opName','opAt','pending','remaining','cursor','createdAt','updatedAt','revision','senderUid','history','receivedAt','date','committedAt'])
         && a.id == id && a.grouped == true && a.workflow == true
-        && a.senderUid == request.auth.uid && a.rep == member().representativeName
-        && a.keys is list && a.keys.size() > 10 && a.keys.toSet().size() == a.keys.size()
+        && a.senderUid == request.auth.uid && entersForRepresentative(a)
+        && a.keys is list && a.keys.size() > (member().role == 'supervisor' ? 1 : 10) && a.keys.toSet().size() == a.keys.size()
         && a.parts == [] && a.history == [] && a.status == 0 && a.reason == ''
         && a.type == 'حسب حالة الباتش' && a.note is string && a.note.size() <= 500
         && a.createdAt is int && a.updatedAt == a.createdAt && a.date is string
@@ -342,13 +356,16 @@ service cloud.firestore {
         && a.diff(b).affectedKeys().hasOnly(['status','reason','revision','updatedAt','history','committedAt']);
     }
     match /returnSparkGroups/{id} {
-      allow get: if activeMember() && ((member().role == 'rep' && id.matches(request.auth.uid + '_[a-zA-Z0-9-]+') && !exists(groupPath(id))) || mayReadRequest(resource.data));
+      allow get: if activeMember() && ((canEnterReturn() && id.matches(request.auth.uid + '_[a-zA-Z0-9-]+') && (!exists(groupPath(id)) || ownsDelegatedSubmission(resource.data))) || mayReadRequest(resource.data));
       allow list: if mayReadRequest(resource.data);
       allow create: if groupCreate(request.resource.data,id);
-      allow update: if mayReadRequest(resource.data) && (
-        groupStart(resource.data,request.resource.data) || groupStep(resource.data,request.resource.data)
-        || groupCancel(resource.data,request.resource.data) || groupFinish(resource.data,request.resource.data)
-        || groupDirect(resource.data,request.resource.data));
+      allow update: if resource.data.phase == 'idle'
+        ? (mayReadRequest(resource.data) &&
+          (groupStart(resource.data,request.resource.data) || groupDirect(resource.data,request.resource.data)))
+        : (request.resource.data.cursor != resource.data.cursor && request.resource.data.phase == resource.data.phase
+          ? groupStep(resource.data,request.resource.data)
+          : (request.resource.data.phase == 'rollback'
+            ? groupCancel(resource.data,request.resource.data) : groupFinish(resource.data,request.resource.data)));
     }
     function groupStockLockWrite(code,b,a,id) {
       let next = getAfter(groupPath(id)).data;
@@ -369,7 +386,7 @@ service cloud.firestore {
     }
 
     match /returnSparkStock/{code} {
-      allow get: if activeMember() && ((member().role == 'rep' && resource.data.rep == member().representativeName) || (member().role == 'supervisor' && resource.data.supervisor == member().supervisorName) || member().role in ['head','manager']);
+      allow get: if activeMember() && ((member().role == 'rep' && resource.data.rep == member().representativeName) || member().role in ['supervisor','head','manager']);
       allow update: if activeMember() && resource.data.get('groupLock','') == ''
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used','lastOrder','lastRevision'])
         && request.resource.data.used is map
