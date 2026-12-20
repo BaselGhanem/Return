@@ -393,7 +393,7 @@ async function loadSalesScope() {
 
 function refreshScopeIfVisible() {
   if (state.screen === `login`) refreshLoginOptions();
-  if (state.screen === `app` && state.role === `rep` && state.page === `builder` && sourceMode.current === `sales`) render();
+  if (state.screen === `app` && state.page === `builder` && (supervisorReturn() || (state.role === `rep` && sourceMode.current === `sales`))) render();
 }
 
 function repScopeRows() {
@@ -971,7 +971,7 @@ function changeWorkflowLedger(change) {
 }
 
 function resetWorkflowDraft() {
-  Object.assign(workflowDraft, { pharmacy: ``, type: `حسب حالة الباتش`, note: ``, lines: [], sending: false, receipt: null, remoteId: null });
+  Object.assign(workflowDraft, { delegateRep:null, pharmacy: ``, type: `حسب حالة الباتش`, note: ``, lines: [], sending: false, receipt: null, remoteId: null });
 }
 
 function workflowSearch(value, query) {
@@ -980,7 +980,9 @@ function workflowSearch(value, query) {
   return normalize(query).split(/\s+/u).filter(Boolean).every(fragment => source.includes(fragment));
 }
 
-const returnRep = () => salesScope.entry;
+const supervisorReturn = () => state.role === `supervisor` && cloudWorkflow.member?.role === `supervisor`;
+const returnRep = () => supervisorReturn() ? (workflowDraft.delegateRep ?? ``) : salesScope.entry;
+const maySubmitForRep = (actor, rep) => Boolean(rep) && (actor.role === `supervisor` || (actor.role === `rep` && actor.representative === rep));
 const repLocations = () => salesScope.index.get(returnRep())?.locations ?? new Map();
 const returnRecordKey = (product, batch) => JSON.stringify([product, batch]);
 const recordsForReturn = (rep, code) => salesScope.index.get(rep)?.sales?.get(code) ?? new Map();
@@ -1061,6 +1063,7 @@ function workflowError(line, rep, code, orders, except = null) {
 }
 
 function workflowDraftError(orders = state.requests) {
+  if (supervisorReturn() && !returnRep()) return `اختر المندوب اولا.`;
   if (!returnRep() || !repLocations().has(workflowDraft.pharmacy)) return `اختر الصيدلية من نتائج البحث.`;
   if (!cloudWorkflow.member && !state.intake) return `استقبال طلبات المرتجعات مغلق.`;
   if (cloudWorkflow.member && !cloudWorkflow.balanceReady) return `جاري التحقق من الرصيد المشترك.`;
@@ -1178,6 +1181,7 @@ function renderReturnLine(line, index) {
 }
 
 function renderWorkflowBuilder() {
+  const delegated = supervisorReturn();
   const locations = repLocations();
   const pharmacyName = locations.get(workflowDraft.pharmacy);
   if (salesScope.status !== `ready`) return `${hero(`ادخال مرتجع`,`جاري تجهيز بيانات المبيعات.`,`PackageCheck`)}
@@ -1185,10 +1189,12 @@ function renderWorkflowBuilder() {
   return `${hero(`ادخال مرتجع`,`اختر الصيدلية، واضف الاصناف اللي بدك ترجعها.`,`PackageCheck`)}
     <section class="card"><header class="card-header">${sectionTitle(`طلب مرتجع جديد`, ``, `ClipboardPen`)}</header>
     <div id="return-builder" class="card-body stack">
-      ${workflowDraft.receipt ? `<div class="notice" role="status"><span>${icon(`Check`)} تم ارسال الطلب ${requestLabel(workflowDraft.receipt)} لرئيس قسم الطلبيات.</span>${button(`عرض مرتجعاتي`,`navigate`,`secondary`,`ArrowUpLeft`,`data-page="my-returns"`)}</div>` : ``}
-      <div class="builder-section">${step(1,`الصيدلية`)}${returnSearchInput(`pharmacy`,0,pharmacyName ?? ``,`اكتب جزءا من اسم الصيدلية او كودها`)}
+      ${workflowDraft.receipt ? `<div class="notice" role="status"><span>${icon(`Check`)} تم ارسال الطلب ${requestLabel(workflowDraft.receipt)} لرئيس قسم الطلبيات.</span>${delegated ? button(`رجوع لقائمة السندات`,`navigate`,`secondary`,`ArrowUpLeft`,`data-page="workspace"`) : button(`عرض مرتجعاتي`,`navigate`,`secondary`,`ArrowUpLeft`,`data-page="my-returns"`)}</div>` : ``}
+      ${delegated ? `<div class="builder-section">${field(`المندوب`,`<select id="return-delegate-rep" ${workflowDraft.sending ? `disabled` : ``}><option value="">اختر المندوب</option>${[...salesScope.index].filter(([name,entry])=>name!==pilotRep && entry.locations.size).sort(([a],[b])=>scopeOrder.compare(a,b)).map(([name])=>`<option value="${escapeHtml(name)}" ${name===returnRep()?`selected`:``}>${escapeHtml(name)}</option>`).join(``)}</select>`)}</div>` : ``}
+      ${(!delegated || returnRep()) ? `<div class="builder-section">${step(1,`الصيدلية`)}${returnSearchInput(`pharmacy`,0,pharmacyName ?? ``,`اكتب جزءا من اسم الصيدلية او كودها`)}
         ${pharmacyName ? `<div class="pharmacy-meta"><span>كود الصيدلية <bdi>${escapeHtml(workflowDraft.pharmacy)}</bdi></span></div>` : ``}
       </div>
+      ` : ``}
       ${pharmacyName ? `<div class="builder-section"><div class="actions spread">${step(2,`الاصناف`)}${button(`اضافة صنف`,`return-add-line`,`secondary`,`Plus`)}</div>
         ${workflowDraft.lines.map(renderReturnLine).join(``)}
         <div class="actions">${button(`اضافة صنف او باتش اخر`,`return-add-line`,`secondary`,`Plus`)}</div></div>
@@ -1213,7 +1219,7 @@ function pickWorkflowOption(control) {
       workflowDraft.lines = [blankReturnLine()];
       workflowDraft.receipt = null;
       workflowDraft.remoteId = null;
-      selectCloudBalance(workflowDraft.pharmacy);
+      selectCloudBalance(workflowDraft.pharmacy,returnRep());
     }
     render();
     $(`#return-search-product-0`)?.focus();
@@ -1536,12 +1542,12 @@ function makeGroupedReturns({f,db,auth,actor,fail,timestamp,keyFor,exactLine,res
       const existing=await tx.get(ref(id));
       if(existing.exists()){
         const g=existing.data();
-        if(!same(g.keys,keys)||g.pharmacy!==data.pharmacy||g.note!==data.note||!sameLines(flat(g.phase===`idle`?g.parts:g.pending),lines))fail(`هذا الطلب مسجل مسبقا ببيانات مختلفة.`);
+        if(!same(g.keys,keys)||g.pharmacy!==data.pharmacy||g.rep!==data.rep||g.note!==data.note||!sameLines(flat(g.phase===`idle`?g.parts:g.pending),lines))fail(`هذا الطلب مسجل مسبقا ببيانات مختلفة.`);
         if(g.phase===`cancelled`)fail(`تم الغاء عملية الحفظ. ابدأ مرتجعا جديدا.`);
         return;
       }
       const stock=(await tx.get(stockRef(data.pharmacy))).data();
-      if(!stock||stock.rep!==actor().representative)fail(`رصيد الصيدلية غير مهيأ.`);
+      if(!stock||stock.rep!==data.rep||!maySubmitForRep(actor(),data.rep))fail(`رصيد الصيدلية غير مهيأ.`);
       lock(stock,id);
       for(const l of lines)if(stock.items[keyFor(l)]?.expiry!==l.expiry||typeof l.damaged!==`boolean`)fail(`تاريخ الانتهاء غير متزامن للباتش ${l.batch}.`);
       reserve(stock,[],lines,id,1);
@@ -1669,12 +1675,12 @@ async function cloudReturnsClient() {
       return {data:await f.runTransaction(db,async tx=>{
         const order=await tx.get(orderRef(id));
         if(order.exists()) {
-          if(order.data().pharmacy!==data.pharmacy || order.data().type!==data.type || order.data().note!==data.note || (order.data().lines.length!==lines.length || lines.some((line,i)=>['product','batch','quantity','paid','bonus','expiry','damaged'].some(key=>line[key]!==order.data().lines[i][key])))) fail(`هذا الطلب مسجل مسبقا ببيانات مختلفة.`);
+          if(order.data().pharmacy!==data.pharmacy || order.data().rep!==data.rep || order.data().type!==data.type || order.data().note!==data.note || (order.data().lines.length!==lines.length || lines.some((line,i)=>['product','batch','quantity','paid','bonus','expiry','damaged'].some(key=>line[key]!==order.data().lines[i][key])))) fail(`هذا الطلب مسجل مسبقا ببيانات مختلفة.`);
           return {id,revision:order.data().revision};
         }
         const snap=await tx.get(stockRef(data.pharmacy)), stock=snap.data();
         if(stock?.groupLock) fail(`يوجد مرتجع قيد الحفظ لهذه الصيدلية. حاول بعد اكتماله.`);
-        if(!stock || stock.rep!==actor().representative) fail(`رصيد الصيدلية غير مهيأ في Firebase.`);
+        if(!stock || stock.rep!==data.rep || !maySubmitForRep(actor(),data.rep)) fail(`رصيد الصيدلية غير مهيأ في Firebase.`);
         for(const line of lines) {
           const trusted=stock.items[keyFor(line)];
           if(!trusted?.expiry || line.expiry!==trusted.expiry || typeof line.damaged!==`boolean`) fail(`تاريخ الانتهاء غير متزامن للباتش ${line.batch}.`);
@@ -1794,7 +1800,7 @@ function watchCloudOrders() {
   const publish=()=>{
     if(cloudWorkflow.member!==member)return;
     syncWorkflowOrders([...lists.legacy,...lists.grouped].sort((a,b)=>b.createdAt-a.createdAt));
-    if(state.role!==`rep`||state.page===`my-returns`) render();
+    if((state.role!==`rep`||state.page===`my-returns`) && !(supervisorReturn() && state.page===`builder`)) render();
   };
   const error=issue=>{if(cloudWorkflow.member!==member)return;cloudWorkflow.orderError=`تعذر تحميل الطلبات المشتركة.`;notify(cloudErrorMessage(issue));};
   const listen=(name,kind,transform)=>firestore.onSnapshot(firestore.query(firestore.collection(db,name),...constraint),snapshot=>{
@@ -1816,6 +1822,7 @@ function selectCloudBalance(code, expectedRep=cloudWorkflow.member?.representati
   cloudWorkflow.balanceCode = code;
   cloudWorkflow.balance = new Map();
   cloudWorkflow.balanceReady = false;
+  if (!code) return;
   const { db, firestore } = cloudWorkflow.client;
   const member = cloudWorkflow.member;
   const balances = firestore.doc(db,`returnSparkStock`,code);
@@ -1838,7 +1845,7 @@ function refreshCloudBalanceFields() {
   if (drawer.open && openRequest?.order.workflow && (canEditWorkflowQuantities(openRequest.order) || (state.role===`rep` && openRequest.order.status===5))) {
     refreshWorkflowEditControls();
   }
-  if (state.screen !== `app` || state.role !== `rep` || state.page !== `builder`) return;
+  if (state.screen !== `app` || (state.role !== `rep` && !supervisorReturn()) || state.page !== `builder`) return;
   const syncState = $(`#cloud-balance-state`);
   if (syncState) syncState.textContent = cloudWorkflow.balanceReady ? `الرصيد متزامن مع Firebase.` : `جاري التحقق من الرصيد المشترك...`;
   workflowDraft.lines.forEach((line,index)=>{
@@ -1872,7 +1879,7 @@ function newCloudNonce() {
 async function submitCloudReturn() {
   workflowDraft.remoteId ||= newCloudNonce();
   const response = await cloudWorkflow.client.submit({
-    nonce:workflowDraft.remoteId, pharmacy:workflowDraft.pharmacy, type:workflowDraft.type,
+    nonce:workflowDraft.remoteId, rep:returnRep(), pharmacy:workflowDraft.pharmacy, type:workflowDraft.type,
     note:workflowDraft.note, lines:workflowDraft.lines.map(line=>({...line,expiry:recordsForReturn(returnRep(),workflowDraft.pharmacy).get(returnRecordKey(line.product,line.batch))?.expiry})),
   });
   return response.data;
@@ -2090,7 +2097,7 @@ function render() {
   const cloud = cloudWorkflow.member;
   const links = profile ? nav(role.title, profile.role === `rep` ? `builder` : `workspace`, role.icon) : state.role === `rep`
     ? nav(`ادخال مرتجع`, `builder`, `ClipboardPen`) + nav(`مرتجعاتي`, `my-returns`, `ClipboardList`)
-    : nav(role.title, `workspace`, role.icon);
+    : nav(role.title, `workspace`, role.icon) + (supervisorReturn() ? nav(`ادخال مرتجع بالنيابة`,`builder`,`ClipboardPen`) : ``);
   const title = state.role === `rep` && state.page === `my-returns` ? `مرتجعاتي` : role.title;
   app.innerHTML = `<div class="app-shell"><aside class="sidebar" id="side-nav">
     ${brand()}<div><div class="side-label">مساحة العمل</div><nav class="side-nav" aria-label="مساحة العمل">${links}</nav></div>
@@ -2100,7 +2107,7 @@ function render() {
     <div class="top-tools">${profile ? badge(`حساب موثق`) : cloud ? badge(`مزامنة Firebase`,`status-6`) : `${reception()}${trialActive() ? badge(`تجربة محدودة`, `trial-badge`) : badge(`تشغيل مبدئي`, `trial-badge`)}<span class="divider"></span>${iconButton(`تبديل الحساب`, `roles`, `Users`)}`}</div></header>
     <main class="page" id="main-content">
     ${cloudWorkflow.orderError ? `<div class="notice" role="alert">${cloudWorkflow.orderError}</div>` : ``}
-    ${profile ? authenticatedWorkspace(profile) : cloud && state.role === `admin` ? authenticatedWorkspace(cloud) : state.role === `rep` ? (state.page === `builder` ? renderWorkflowBuilder() : state.page === `my-returns` ? renderMyReturns() : workflowHome()) : state.role === `admin` ? adminPage() : queuePage()}
+    ${profile ? authenticatedWorkspace(profile) : cloud && state.role === `admin` ? authenticatedWorkspace(cloud) : state.role === `rep` ? (state.page === `builder` ? renderWorkflowBuilder() : state.page === `my-returns` ? renderMyReturns() : workflowHome()) : supervisorReturn() && state.page === `builder` ? renderWorkflowBuilder() : state.role === `admin` ? adminPage() : queuePage()}
     </main></div></div>`;
   updateAdminTimer();
 }
@@ -2596,7 +2603,7 @@ const actions = {
     results.innerHTML = renderScopeOptions();
     results.querySelector(`#sales-batch-title`)?.focus();
   },
-  navigate: ({page}) => { state.page = page; render(); window.scrollTo(0,0); },
+  navigate: ({page}) => { state.page = page; render(); if (supervisorReturn() && page===`builder`) loadSalesScope(); window.scrollTo(0,0); },
   menu: (_,control) => { control.setAttribute(`aria-expanded`,String($(`#side-nav`).classList.toggle(`open`))); },
   'google-login': () => googleWorkspace(true),
   'cloud-dialog': () => googleWorkspace(true),
@@ -2776,6 +2783,16 @@ document.addEventListener(`input`, event => {
 
 document.addEventListener(`change`, event => {
   const input = event.target;
+  if (input.id === `return-delegate-rep` && supervisorReturn() && !workflowDraft.sending) {
+    const name=input.value;
+    if (name && (name===pilotRep || !salesScope.index.get(name)?.locations.size)) return;
+    resetWorkflowDraft();
+    workflowDraft.delegateRep=name;
+    selectCloudBalance(``,name);
+    render();
+    $(`#return-delegate-rep`)?.focus();
+    return;
+  }
   if (input.name === `return-type`) state.draft.type=input.value;
   if (input.dataset.field === `batch`) {
     const index=Number(input.dataset.index);
