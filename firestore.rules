@@ -359,10 +359,13 @@ service cloud.firestore {
       allow get: if activeMember() && ((canEnterReturn() && id.matches(request.auth.uid + '_[a-zA-Z0-9-]+') && (!exists(groupPath(id)) || ownsDelegatedSubmission(resource.data))) || mayReadRequest(resource.data));
       allow list: if mayReadRequest(resource.data);
       allow create: if groupCreate(request.resource.data,id);
-      allow update: if (mayReadRequest(resource.data) &&
-        (groupStart(resource.data,request.resource.data) || groupDirect(resource.data,request.resource.data)))
-        || (activeMember() && (groupStep(resource.data,request.resource.data)
-          || groupCancel(resource.data,request.resource.data) || groupFinish(resource.data,request.resource.data)));
+      allow update: if resource.data.phase == 'idle'
+        ? (mayReadRequest(resource.data) &&
+          (groupStart(resource.data,request.resource.data) || groupDirect(resource.data,request.resource.data)))
+        : (request.resource.data.cursor != resource.data.cursor && request.resource.data.phase == resource.data.phase
+          ? groupStep(resource.data,request.resource.data)
+          : (request.resource.data.phase == 'rollback'
+            ? groupCancel(resource.data,request.resource.data) : groupFinish(resource.data,request.resource.data)));
     }
     function groupStockLockWrite(code,b,a,id) {
       let next = getAfter(groupPath(id)).data;

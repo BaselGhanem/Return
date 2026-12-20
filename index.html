@@ -1536,7 +1536,7 @@ function makeGroupedReturns({f,db,auth,actor,fail,timestamp,keyFor,exactLine,res
   const stamp=g=>({revision:g.revision+1,committedAt:timestamp()});
   const op=(mode,target,reason,pending,keys)=>({phase:`working`,mode,target,opReason:reason,opRole:actor().role,opName:actor().name,opAt:clock(),pending,remaining:keys,cursor:0});
   async function submit(data) {
-    const id=auth.currentUser.uid+`_`+data.nonce, lines=data.lines.map(exactLine), keys=lines.map(keyFor), pending=split(lines,actor().role===`supervisor`?2:5);
+    const id=auth.currentUser.uid+`_`+data.nonce, lines=data.lines.map(exactLine), keys=lines.map(keyFor), pending=split(lines,actor().role===`supervisor`?1:5);
     if(!lines.length||new Set(keys).size!==keys.length)fail(`لا تكرر نفس الصنف والباتش.`);
     await f.runTransaction(db,async tx=>{
       const existing=await tx.get(ref(id));
